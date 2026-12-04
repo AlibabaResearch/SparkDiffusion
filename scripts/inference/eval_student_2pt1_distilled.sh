@@ -53,7 +53,7 @@
 # 5) I2V 720p 95% sparsity — 7th arg is the reference image
 #    CUDA_VISIBLE_DEVICES=2 RESOLUTION=720p bash scripts/inference/eval_student_2pt1_distilled.sh \
 #      pretrain_weights/Wan2.1-I2V-14B-480P-Diffusers \
-#      outputs/inference/wan21_i2v_720p 4 fp8 14B_rola 0.05 examples/i2v_input_1.jpg \
+#      outputs/inference/wan21_i2v_720p 4 fp8 14B_rola 0.05 path/to/your_image.jpg \
 #      "A person walks through a forest."
 #
 # 6) DCP checkpoint dir (converted to .pt once, then cached)

@@ -2,7 +2,7 @@ schema: sparkstreamer.run.v1
 action: infer
 name: minimax-h3-infer-causal-few-rola-d2-dmd-cd-sgfplus-source-length-sp8
 # Source-length (long video) inference of a stage-6 or stage-7 SGF+ checkpoint: infer-causal-few-rola-d2-dmd-cd-sgfplus-158f-sp4.yaml
-# with inference.length_policy: source (full_inference.py). The Stage2-AV student generates its
+# with inference.length_policy: source (full_inference.py). The stage-6/7 student generates its
 # audio chunk by chunk with the video over the whole source length (5-chunk KV window, window-local
 # positions, audio time_trim as trained) and writes <key>.mp4 (exported FPS, silent), <key>.wav and
 # <key>.av.mp4 (frames at H3's 24 fps clock + AAC). One SP group per node: SP8 here; on a 4-GPU

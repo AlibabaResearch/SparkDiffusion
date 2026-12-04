@@ -58,7 +58,7 @@
 # 5) I2V 480p — 7th arg is the reference image
 #    CUDA_VISIBLE_DEVICES=2 bash scripts/inference/eval_student_2pt1_diffusion.sh \
 #      pretrain_weights/Wan2.1-I2V-14B-480P-Diffusers outputs/inference/wan21_i2v_diff 40 fp8 14B_rola \
-#      "" examples/i2v_input_1.jpg "A person walks through a forest."
+#      "" path/to/your_image.jpg "A person walks through a forest."
 #
 # ---------------------------------------------------------------------------
 # Path resolution (explicit env wins over the ckpt_root default)
