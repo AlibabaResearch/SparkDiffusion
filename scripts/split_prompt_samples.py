@@ -1,20 +1,3 @@
-"""
-Split horizontally-concatenated per-prompt videos into individual sample files.
-
-Input  : 0_ema_Sample_Iter{iter}_prompt{idx:02d}.mp4
-         (N samples laid side-by-side along the width axis)
-Output : 0_ema_Sample_Iter{iter}_prompt{idx:02d}_s{s:02d}.mp4
-         (one file per sample, already-split files are skipped)
-
-Usage:
-    python scripts/split_prompt_samples.py \
-        --dir outputs/sparkdiffusion/Wan/.../EveryNDrawSample_Distill \
-        --num_samples 5
-
-The script auto-detects per-sample width as W // num_samples and uses ffmpeg
-crop filter for lossless-ish splitting (re-encodes with libx264 crf 0 to avoid
-re-encoding artefacts; or --copy to stream-copy without re-encoding).
-"""
 
 import argparse
 import glob
@@ -25,7 +8,6 @@ import sys
 
 
 def get_video_wh(path: str):
-    """Return (width, height) of a video using ffprobe."""
     cmd = [
         "ffprobe", "-v", "error",
         "-select_streams", "v:0",
@@ -39,7 +21,6 @@ def get_video_wh(path: str):
 
 
 def split_video(src: str, out_prefix: str, num_samples: int, stream_copy: bool, dry_run: bool):
-    """Crop ``src`` into ``num_samples`` equal-width slices."""
     w, h = get_video_wh(src)
     if w % num_samples != 0:
         print(f"  [WARN] W={w} not divisible by {num_samples}, skipping {src}")
@@ -74,11 +55,8 @@ def main():
     parser.add_argument("--dry_run", action="store_true", help="Print commands without executing")
     args = parser.parse_args()
 
-    # Pattern: 0_ema_Sample_Iter000001000_prompt00.mp4
-    # Exclude already-split files (_sNN suffix).
     pattern = os.path.join(args.dir, "0_ema_Sample_Iter*_prompt*.mp4")
     files = sorted(glob.glob(pattern))
-    # Filter out _sNN files
     files = [f for f in files if not re.search(r"_s\d{2}\.mp4$", f)]
 
     if not files:
@@ -87,7 +65,7 @@ def main():
 
     print(f"Found {len(files)} prompt video(s) in {args.dir}")
     for f in files:
-        base = f[:-4]  # strip .mp4
+        base = f[:-4]
         print(f"Splitting: {os.path.basename(f)}")
         split_video(f, base, args.num_samples, args.copy, args.dry_run)
 

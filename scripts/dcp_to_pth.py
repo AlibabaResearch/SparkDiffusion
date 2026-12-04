@@ -38,7 +38,6 @@ if __name__ == "__main__":
     for k, v in sd.items():
         if k.startswith("net_ema."):
             new_key = k.replace("net_ema.", "net.")
-            # Save in bf16 precision
             if v.is_floating_point():
                 new_sd[new_key] = v.to(torch.bfloat16)
             else:
