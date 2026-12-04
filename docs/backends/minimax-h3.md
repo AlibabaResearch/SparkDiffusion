@@ -17,7 +17,12 @@ its `SolarWM-h3-33B-*` weight packages) is not shipped with this repository;
 those packages use the pre-rename `solarwm` format and do not match the AV
 curriculum configs here.
 
-<!-- TODO(weights): base bundle and released curriculum checkpoints, with the download commands -->
+The released stage-7 model (live adapter, step 600) is
+[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
+(gated); download commands are in
+[Released weights](../inference.md#released-weights). The converted base
+Diffusers bundle is not released; prepare it locally as described in
+[Training](../training.md#environment-and-base-weights).
 
 ## Setup
 

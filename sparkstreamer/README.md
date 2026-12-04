@@ -10,10 +10,11 @@
 
 ## News
 
-<!-- TODO(weights): add the weight link to this item. -->
 - **2026-12-04**: SparkStreamer is released as part of SparkDiffusion: training
   code for the seven-stage AV curriculum and the vLLM-Omni serving plugin.
-  Paper: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263).
+  Paper: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263); weights:
+  [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
+  (see [Model Weights](#model-weights)).
 
 ## Overview
 

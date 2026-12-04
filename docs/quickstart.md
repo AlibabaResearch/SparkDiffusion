@@ -5,7 +5,13 @@ and runs inference on a curriculum checkpoint. Training needs audio-video
 latents preencoded as `h3.158f.av1`; inference of a final stage needs the
 MiniMax-H3 base bundle and the stage checkpoint.
 
-<!-- TODO(weights): download commands for the base bundle, the released checkpoints and the preencoded data -->
+For inference without a training run of your own,
+[Released weights](inference.md#released-weights) downloads the released
+stage-7 model,
+[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
+(gated, MiniMax H3 Community License); the MiniMax-H3 base bundle is
+converted locally (step 2), and preencoded data is prepared from
+[SolarWM-Data](datasets.md) or your own clips.
 
 ## 1. Set up the H3 environment
 

@@ -67,7 +67,13 @@ was not run. `--repair-vae-output PATH` builds a new bundle at `PATH` from an
 existing conversion (`--output`): a corrected video VAE decoder, with links to
 the other components.
 
-<!-- TODO(weights): link the converted base bundle and released curriculum checkpoints. -->
+The converted H3 base bundle is not released: prepare it locally with the
+converter above. The released product of this curriculum, the stage-7
+4-step MXFP8 model (inference-only; it has no optimizer state for resuming),
+is
+[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
+(gated); download commands are in
+[Released weights](inference.md#released-weights).
 
 ## The AV curriculum
 

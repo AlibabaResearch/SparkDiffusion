@@ -10,9 +10,10 @@
 
 ## 最新动态
 
-<!-- TODO(weights): 在这一条里加上权重链接 -->
 - **2026-12-04**:SparkStreamer 作为 SparkDiffusion 的一部分发布,包含七阶段 AV 课程的训练代码和
-  vLLM-Omni 部署插件。论文:[arXiv:2612.04263](https://arxiv.org/abs/2612.04263)。
+  vLLM-Omni 部署插件。论文:[arXiv:2612.04263](https://arxiv.org/abs/2612.04263);权重:
+  [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
+  (详见 [模型权重](#模型权重))。
 
 ## 项目简介
 
