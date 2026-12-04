@@ -288,13 +288,13 @@ def test_av_chunk_zero_is_dense_and_later_chunks_use_rola(modes, checkpointed) -
         layout.clean_video_indices[:chunk_rows], layout.noisy_video_indices[:chunk_rows],
         layout.clean_audio_indices[:audio_rows], layout.noisy_audio_indices[:audio_rows],
     ))
-    torch.testing.assert_close(actual[:, first_rows], dense[:, first_rows], rtol=0, atol=0)
-    torch.testing.assert_close(actual[:, layout.audio_indices], dense[:, layout.audio_indices], rtol=0, atol=0)
+    torch.testing.assert_close(actual[:, first_rows], dense[:, first_rows], rtol=0, atol=1e-12)  # dense vs sparse kernels differ only in float64 summation order
+    torch.testing.assert_close(actual[:, layout.audio_indices], dense[:, layout.audio_indices], rtol=0, atol=1e-12)  # dense vs sparse kernels differ only in float64 summation order
     assert not torch.allclose(actual[:, layout.video_indices], dense[:, layout.video_indices])
     expected_grads = torch.autograd.grad(dense[:, first_rows].sum(), (q, k, v))
     actual_grads = torch.autograd.grad(actual[:, first_rows].sum(), (q, k, v))
     for got, want in zip(actual_grads, expected_grads, strict=True):
-        torch.testing.assert_close(got, want, rtol=0, atol=0)
+        torch.testing.assert_close(got, want, rtol=0, atol=1e-12)  # dense vs sparse kernels differ only in float64 summation order
 
 
 def test_av_replay_dense_chunks_two_keeps_chunks_zero_and_one_dense() -> None:
@@ -320,8 +320,8 @@ def test_av_replay_dense_chunks_two_keeps_chunks_zero_and_one_dense() -> None:
         layout.clean_video_indices[2 * chunk_rows : 3 * chunk_rows],
         layout.noisy_video_indices[2 * chunk_rows : 3 * chunk_rows],
     ))
-    torch.testing.assert_close(actual[:, first], dense[:, first], rtol=0, atol=0)
-    torch.testing.assert_close(actual[:, layout.audio_indices], dense[:, layout.audio_indices], rtol=0, atol=0)
+    torch.testing.assert_close(actual[:, first], dense[:, first], rtol=0, atol=1e-12)  # dense vs sparse kernels differ only in float64 summation order
+    torch.testing.assert_close(actual[:, layout.audio_indices], dense[:, layout.audio_indices], rtol=0, atol=1e-12)  # dense vs sparse kernels differ only in float64 summation order
     assert not torch.allclose(actual[:, third], dense[:, third])
 
 
