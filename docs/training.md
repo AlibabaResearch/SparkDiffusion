@@ -2,7 +2,7 @@
 
 This page covers SparkStreamer training on the MiniMax-H3 33B base: the seven-stage
 audio-video (AV) curriculum that turns the bidirectional base into a few-step,
-block-causal, sparse-attention, MXFP8-ready autoregressive world model, the
+block-causal, sparse-attention, MXFP8-ready autoregressive audio-video generator, the
 methods each stage adds, data preparation, the multi-node launcher, and the
 checkpoint, resume, EMA, memory, and validation contracts.
 

@@ -1,6 +1,6 @@
 <h1 align="center">SparkStreamer</h1>
 
-<h3 align="center">Real-time chunk-causal audio-video world models, part of <a href="../README.md">SparkDiffusion</a></h3>
+<h3 align="center">From a 33B offline generator to streaming audio-visual generation on consumer GPUs, part of <a href="../README.md">SparkDiffusion</a></h3>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README_zh.md">简体中文</a>

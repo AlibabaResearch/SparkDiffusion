@@ -1,6 +1,6 @@
 <h1 align="center">SparkStreamer</h1>
 
-<h3 align="center">实时块因果音视频世界模型,<a href="../README_zh.md">SparkDiffusion</a> 的一部分</h3>
+<h3 align="center">从 33B 离线生成器到消费级 GPU 上的流式音视频生成,<a href="../README_zh.md">SparkDiffusion</a> 的一部分</h3>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README_zh.md">简体中文</a>
