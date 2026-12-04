@@ -1,0 +1,146 @@
+diff --git a/tests/diffusion/cache/test_exact_projection_cache.py b/tests/diffusion/cache/test_exact_projection_cache.py
+index cae9e97..3519133 100644
+--- a/tests/diffusion/cache/test_exact_projection_cache.py
++++ b/tests/diffusion/cache/test_exact_projection_cache.py
+@@ -268,3 +268,20 @@ def test_inference_weights_without_versions_use_safe_runtime_path(mocker):
+         linear.weight.add_(1)
+         assert torch.equal(cache.project("a", linear, x, compute), linear(x))
+         assert compute.call_count == 2 and not cache._entries
++
++
++def test_inference_weights_skip_the_tp_lockstep_vote(monkeypatch, mocker):
++    import vllm.distributed
++
++    cache = ExactProjectionCache()
++    votes = mocker.Mock(side_effect=AssertionError("no rank can hit, so no vote is needed"))
++    with torch.inference_mode():
++        # Created in inference mode: no version counter, so no rank can cache.
++        linear = torch.nn.Linear(2, 2)
++        x = torch.ones(1, 2)
++        cache.prepare(x)
++        monkeypatch.setattr(vllm.distributed, "get_tensor_model_parallel_world_size", lambda: 2)
++        monkeypatch.setattr(vllm.distributed, "get_tp_group", lambda: SimpleNamespace(all_reduce=votes))
++        for _ in range(2):
++            assert torch.equal(cache.project("a", linear, x, lambda: linear(x)), linear(x))
++    votes.assert_not_called()
+diff --git a/vllm_omni/diffusion/cache/exact_projection_cache.py b/vllm_omni/diffusion/cache/exact_projection_cache.py
+index 896dbc4..8de56fd 100644
+--- a/vllm_omni/diffusion/cache/exact_projection_cache.py
++++ b/vllm_omni/diffusion/cache/exact_projection_cache.py
+@@ -129,11 +129,17 @@ class ExactProjectionCache:
+             # weights stayed unchanged. Still participate in the TP vote.
+             signature = None
+         cached = self._entries.get(key)
+-        hit = signature is not None and cached is not None and cached[0] == signature
++        if signature is None:
++            # No rank can produce a hit, so every rank computes anyway and the
++            # lockstep vote would only add a collective and a host sync.
++            cached = None
++            hit = False
++        else:
++            hit = cached is not None and cached[0] == signature
+         from vllm.distributed import get_tensor_model_parallel_world_size, get_tp_group
+ 
+         world_size = get_tensor_model_parallel_world_size()
+-        if world_size > 1:
++        if world_size > 1 and signature is not None:
+             vote = torch.tensor([int(hit)], device=embedding.device, dtype=torch.int32)
+             hit = int(get_tp_group().all_reduce(vote).item()) == world_size
+         if hit:
+diff --git a/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py b/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py
+index a2e7eb2..a553c0d 100644
+--- a/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py
++++ b/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py
+@@ -218,6 +218,31 @@ _FORWARD_SUPPORTED_KWARGS = frozenset(
+ )
+ 
+ 
++# Diffusers stores ff.net.0.proj as [up; gate] and vLLM's SiluAndMul applies
++# SiLU to the first half, so every fc1 tensor that carries rows must swap halves.
++# 14336 = 128 * 112, so the swap never cuts a 128-row scale tile.
++# Diffusers checkpoint and quantized exports are [up;gate]. Both dense and
++# packed row-carrying FC1 tensors must become [gate;up] for SiluAndMul.
++_H3_FC1_SWAP_SUFFIXES = (
++    ".mlp.fc1.weight",
++    ".mlp.fc1.weight_scale",
++    ".mlp.fc1.weight_codes",
++    ".mlp.fc1.weight_scales",
++)
++
++_H3_LOADABLE_KINDS = frozenset(
++    {
++        "weight",
++        "bias",
++        "weight_scale",
++        "weight_codes",
++        "weight_scales",
++        "weight_block_scales",
++        "weight_global_scale",
++    }
++)
++
++
+ def _reorder_grouped_qkv_to_qkv(
+     weight: torch.Tensor,
+     *,
+@@ -807,7 +832,11 @@ class MiniMaxH3AdalnProj(nn.Module):
+         self._weight_stager: PinnedModuleStager | None = None
+         self._host_signature: tuple[Any, ...] | None = None
+         if self._offload_weights and quant_config is not None:
+-            raise ValueError("MiniMax H3 AdaLN offload requires unquantized BF16 weights")
++            # QAT leaves AdaLN bf16, so staging its weight is safe there; a
++            # config that does quantize this projection must stay resident.
++            probe = getattr(quant_config, "quantizes_prefix", None)
++            if probe is None or probe(prefix):
++                raise ValueError("MiniMax H3 AdaLN offload requires unquantized BF16 weights")
+         self._cache_name = prefix + ".linear"
+         self.expand_ratio = expand_ratio
+         self.modality_num = modality_num
+@@ -1323,7 +1352,12 @@ class MiniMaxH3DiTModel(nn.Module):
+         if offload_adaln:
+             if not current_omni_platform.is_cuda():
+                 raise ValueError("MiniMax H3 AdaLN offload requires CUDA")
+-            if quant_config is not None:
++            # QAT leaves AdaLN bf16, so its weights can still be staged; only a
++            # config that actually quantizes this projection must stay resident.
++            probe = getattr(quant_config, "quantizes_prefix", None)
++            if quant_config is not None and (
++                probe is None or probe("transformer_blocks.0.adaln_proj")
++            ):
+                 raise ValueError("MiniMax H3 AdaLN offload requires unquantized BF16 weights")
+             if conflicting_offload:
+                 raise ValueError("MiniMax H3 AdaLN offload cannot be combined with DiT offload or HSDP")
+@@ -1541,7 +1575,7 @@ class MiniMaxH3DiTModel(nn.Module):
+                 source_names.add(name)
+                 module, _, kind = name.rpartition(".")
+                 target = _resolve_native_target(module)
+-                if target is None or kind not in {"weight", "bias"}:
++                if target is None or kind not in _H3_LOADABLE_KINDS:
+                     raise ValueError(f"unsupported Diffusers H3 weight: {name}")
+                 name, layout = f"{target[0]}.{kind}", target[1]
+             param = params.get(name)
+@@ -1554,6 +1588,15 @@ class MiniMaxH3DiTModel(nn.Module):
+             if layout in {"q", "k", "v"}:
+                 # vLLM can load each projection directly into its packed QKV
+                 # parameter, including TP slicing and online quantization.
++                if kind != "weight":
++                    # Packed QAT tensors (codes/scales/global_scale) keep one
++                    # tensor per projection and are shardable as-is; the grouped
++                    # reorder below is a dense-weight-only transform.  Scale
++                    # groups sit inside a projection, so N-slicing them is safe.
++                    weight_loader(param, loaded_weight, layout)
++                    qkv_parts.setdefault(name, set()).add(layout)
++                    loaded.add(name)
++                    continue
+                 weight_loader(param, loaded_weight, layout)
+                 qkv_parts.setdefault(name, set()).add(layout)
+             elif name.endswith(".attn.qkv_proj.weight"):
+@@ -1566,7 +1609,7 @@ class MiniMaxH3DiTModel(nn.Module):
+                     head_dim=self.arch.attention_head_dim,
+                 )
+                 weight_loader(param, loaded_weight)
+-            elif name.endswith(".mlp.fc1.weight"):
++            elif name.endswith(_H3_FC1_SWAP_SUFFIXES):
+                 if loaded_weight.shape[0] % 2:
+                     raise ValueError(
+                         "MiniMax H3 fc1 checkpoint rows must split evenly into "

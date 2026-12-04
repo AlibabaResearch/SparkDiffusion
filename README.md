@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="SparkDiffusion" width="520">
 </p>
 
-<h3 align="center">A DiT video-generation acceleration framework for 265× faster inference</h3>
+<h3 align="center">A video-generation acceleration framework: 265× faster DiT inference, and SparkStreamer for real-time autoregressive world models</h3>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README_zh.md">简体中文</a>
@@ -18,6 +18,7 @@
 
 ## News
 
+- **2026-12-04**: We released **SparkStreamer**, real-time chunk-causal audio-video generation on MiniMax-H3 33B, with RoLA sparse attention, 4-step distillation and MXFP8 QAT, served on vLLM-Omni. Paper: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263); weights: [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8); see the [SparkStreamer README](sparkstreamer/README.md).
 - **2026-10-09**: Community contributor [hiroki-abe-58](https://github.com/hiroki-abe-58) has added ComfyUI support for SparkDiffusion: [ComfyUI-SparkDiffusion](https://github.com/hiroki-abe-58/ComfyUI-SparkDiffusion).
 - **2026-09-25**: We released the SparkDiffusion model weights on Hugging Face: [alibabagroup/sparkdiffusion](https://huggingface.co/collections/alibabagroup/sparkdiffusion).
 
@@ -33,6 +34,16 @@ optimized single-case T2V/I2V inference. It also ships optional weight-activatio
 quantization and self-developed inference operators that require no external
 sparse-attention checkout.
 
+**SparkStreamer** (`sparkstreamer/`) extends the same ideas to
+**block-causal autoregressive** generation: a chunk-causal audio-video world model
+on the MiniMax-H3 33B base that generates and decodes a long clip chunk by chunk,
+conditioned on text, a first frame and a camera trajectory. It trains the student
+through a seven-stage AV curriculum (causal flow matching, RoLA sparse attention,
+causal consistency distillation, SGF / SGF+ with DMD, MXFP8 quantization-aware
+training) and serves it as a vLLM-Omni plugin with streaming decode, KV offload
+and packed MXFP8 kernels.
+See the [SparkStreamer README](sparkstreamer/README.md).
+
 ### Demo
 
 <div align="center">
@@ -47,6 +58,7 @@ sparse-attention checkout.
   - SparkDiffusion: [arXiv:2609.23153](https://arxiv.org/abs/2609.23153)
   - RoLa (sparse low-rank attention): [arXiv:2609.06712](https://arxiv.org/abs/2609.06712)
   - CrossDistill (few-step distillation): [arXiv:2609.14725](https://arxiv.org/pdf/2609.14725v1)
+  - SparkStreamer (streaming audio-visual generation): [arXiv:2612.04263](https://arxiv.org/abs/2612.04263)
 
 ## Model Weights
 
@@ -76,6 +88,10 @@ All released checkpoints are available in the
   checkpoints comparable through the same inference wrappers.
 - **Pluggable sparse-attention registry** so custom attention variants integrate
   without touching the core training/distillation/inference code.
+- **SparkStreamer for autoregressive world models** — chunk-causal audio-video
+  generation with RoLA sparse attention, 4-step distillation, MXFP8 QAT replayed
+  exactly at inference, and a vLLM-Omni serving path for one or several GPUs
+  ([SparkStreamer README](sparkstreamer/README.md)).
 
 ## Repository Layout
 
@@ -91,6 +107,12 @@ All released checkpoints are available in the
 | `pretrain_weights/` | Local pretrained model mount point |
 | `outputs/distill/` | Distillation outputs |
 | `outputs/rola/` | Sparse-finetuning outputs |
+| `sparkstreamer/` | [SparkStreamer](sparkstreamer/README.md): AR trainer (`backends/minimax_h3/`), CLI, runtime, and the vLLM-Omni serving plugin (`serving/`) |
+| `sparkstreamer/configs/` | SparkStreamer training and inference configs |
+| `scripts/sparkstreamer/` | SparkStreamer launchers, inference entry, environment and serving installers |
+| `tests/` | SparkStreamer CPU tests (serving tests need vLLM-Omni) |
+| `patches/` | The vLLM-Omni patch SparkStreamer serving applies |
+| `docs/` | SparkStreamer training, inference and deployment guides |
 
 Weights, datasets, checkpoints, and generated videos are intentionally not
 included in the repository.
@@ -381,11 +403,30 @@ wrappers: native Wan repository directories, native safetensors, supported
 `.pth` / `.pt` checkpoints, and DCP directories. Checkpoint conversion is not
 required for standard launcher usage.
 
+## SparkStreamer: Autoregressive World Models
+
+SparkStreamer generates long audio-video clips **chunk by chunk**: every chunk
+attends to the history and itself, never to a later chunk, so generation and VAE
+decode stream while the request runs. The backbone is MiniMax-H3 (33B); the
+student is a set of LoRA / RoLA adapters trained through a seven-stage AV
+curriculum and served as a vLLM-Omni plugin, from one 32 GiB GPU to a node.
+
+SparkStreamer has its own environments, separate from the Wan environment above.
+Installation, quick start, the AV curriculum, deployment profiles and model
+weights are in the **[SparkStreamer README](sparkstreamer/README.md)**
+([简体中文](sparkstreamer/README_zh.md)). Detailed guides:
+[Training](docs/training.md), [Inference](docs/inference.md),
+[Deployment](docs/deployment.md).
+
+The MiniMax-H3 base model is not distributed here and is subject to its own
+license, which is not Apache-2.0 and includes usage restrictions. Obtain it from
+its publisher and review its terms before use.
+
 ## License Agreement
 
-This repository is released under the Apache License 2.0. Model weights,
-datasets, upstream dependencies, and generated content may have separate
-licenses and usage restrictions.
+This repository is released under the Apache License 2.0; see `NOTICE` for
+third-party code it includes. Model weights, datasets, upstream dependencies,
+and generated content may have separate licenses and usage restrictions.
 
 ## Acknowledgments
 
@@ -400,6 +441,15 @@ We learned the design and reused or adapted code from the following projects:
   RoLa sparse low-rank attention design is adapted from its sparse attention
   processor.
 - [Hugging Face Diffusers](https://github.com/huggingface/diffusers)
+- [SolarWM](https://github.com/Junchao-cs/SolarWM) — SparkStreamer's trainer core
+  and MiniMax-H3 backend are modified from it.
+- [vLLM-Omni](https://github.com/vllm-project/vllm-omni) — SparkStreamer serving
+  runs as a vLLM-Omni plugin.
+- MiniMax-H3 — the base audio-video model SparkStreamer builds on.
+- PRoPE (Projective Positional Encoding for Multiview Transformers) — used for
+  camera conditioning.
+- [Self Gradient Forcing+](https://github.com/Zihan-Su/Self_Gradient_Forcing_Plus)
+  — the role-specific LoRA of SparkStreamer's final stage follows this method.
 
 We thank the authors and contributors of these projects for making their work
 available to the community. Relevant source files retain local attribution
@@ -411,6 +461,16 @@ upstream licenses before redistributing derived artifacts.
 If you use this code or find our work valuable, please cite:
 
 ```bibtex
+@misc{liu2026sparkstreamer,
+  title={SparkStreamer: A Unified Acceleration Framework for Streaming Audio-Visual Generation},
+  author={Yuxi Liu and Zhengyang Huang and Haiming Sun and Shikun Ruan and Tengxu Sun and Tianle Liu and Baole Ai and Ang Wang and Haoyu Li and Jiamang Wang and Lin Qu and Yixiang Cai and Zekun Zhang and Kun Yuan},
+  year={2026},
+  eprint={2612.04263},
+  archivePrefix={arXiv},
+  primaryClass={cs.CV},
+  url={https://arxiv.org/abs/2612.04263},
+}
+
 @misc{liu2026sparkdiffusionmitigatinghighsparsitytrap,
   title={SparkDiffusion: Mitigating the High-Sparsity Trap --- A Unified Framework for up to $265\times$ Single-GPU Acceleration of Visual Generation},
   author={Yuxi Liu and Haoyu Li and Zekun Zhang and Tengxu Sun and Yixiang Cai and Jiayong Li and Yifei Xia and Tianle Liu and Baole Ai and Ang Wang and Jiamang Wang and Lin Qu and Kai Zhang and Kun Yuan and Bin Cui},

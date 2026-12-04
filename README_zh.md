@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="SparkDiffusion" width="520">
 </p>
 
-<h3 align="center">面向 DiT 视频生成的推理加速框架,实现 265× 推理加速</h3>
+<h3 align="center">视频生成加速框架:DiT 推理加速 265×,并以 SparkStreamer 支持实时自回归世界模型</h3>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README_zh.md">简体中文</a>
@@ -18,6 +18,7 @@
 
 ## 最新动态
 
+- **2026-12-04**:我们发布了 **SparkStreamer**:基于 MiniMax-H3 33B 的实时块因果音视频生成,结合 RoLA 稀疏注意力、4 步蒸馏与 MXFP8 QAT,基于 vLLM-Omni 部署。论文:[arXiv:2612.04263](https://arxiv.org/abs/2612.04263);权重:[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8);见 [SparkStreamer README](sparkstreamer/README_zh.md)。
 - **2026-10-09**:社区贡献者 [hiroki-abe-58](https://github.com/hiroki-abe-58) 为 SparkDiffusion 提供了 ComfyUI 支持:
   [ComfyUI-SparkDiffusion](https://github.com/hiroki-abe-58/ComfyUI-SparkDiffusion)。
 - **2026-09-25**:我们在 Hugging Face 上发布了 SparkDiffusion 模型权重:
@@ -34,6 +35,13 @@
 少步蒸馏,以及优化过的单样例 T2V/I2V 推理。同时提供可选的权重-激活量化,以及
 无需任何外部稀疏注意力代码库的自研推理算子。
 
+**SparkStreamer**(`sparkstreamer/`)把同样的思路扩展到**块因果自回归**
+生成:基于 MiniMax-H3 33B 底座的块因果音视频世界模型,以文本、首帧和相机轨迹为条件,
+逐块生成并解码长视频。学生模型经过七阶段 AV 课程训练(因果 flow matching、RoLA 稀疏
+注意力、因果一致性蒸馏、带 DMD 的 SGF / SGF+、MXFP8 量化感知训练),并以 vLLM-Omni
+插件形式部署,支持流式解码、KV 卸载和打包 MXFP8 算子。
+详见 [SparkStreamer README](sparkstreamer/README_zh.md)。
+
 ### 演示视频
 
 <div align="center">
@@ -48,6 +56,7 @@
   - SparkDiffusion: [arXiv:2609.23153](https://arxiv.org/abs/2609.23153)
   - RoLa（稀疏低秩注意力）: [arXiv:2609.06712](https://arxiv.org/abs/2609.06712)
   - CrossDistill（少步蒸馏）: [arXiv:2609.14725](https://arxiv.org/pdf/2609.14725v1)
+  - SparkStreamer（流式音视频生成）: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263)
 
 ## 模型权重
 
@@ -72,6 +81,8 @@
 - **Wan 2.1 & Wan 2.2 支持**:覆盖 T2V 与 I2V,稠密/稀疏/蒸馏 checkpoint 可通过同一
   套推理封装脚本对比。
 - **可插拔稀疏注意力注册表**:自定义注意力变体无需改动核心训练/蒸馏/推理代码即可接入。
+- **SparkStreamer 自回归世界模型**:块因果音视频生成,RoLA 稀疏注意力、4 步蒸馏、推理端精确回放的
+  MXFP8 QAT,以及支持单卡和多卡的 vLLM-Omni 部署路径([SparkStreamer README](sparkstreamer/README_zh.md))。
 
 ## 仓库结构
 
@@ -87,6 +98,12 @@
 | `pretrain_weights/` | 本地预训练模型挂载点 |
 | `outputs/distill/` | 蒸馏输出 |
 | `outputs/rola/` | 稀疏微调输出 |
+| `sparkstreamer/` | [SparkStreamer](sparkstreamer/README_zh.md):AR 训练器(`backends/minimax_h3/`)、CLI、运行时与 vLLM-Omni 部署插件(`serving/`) |
+| `sparkstreamer/configs/` | SparkStreamer 训练与推理配置 |
+| `scripts/sparkstreamer/` | SparkStreamer 启动脚本、推理入口、环境与部署安装脚本 |
+| `tests/` | SparkStreamer CPU 测试(部署相关测试需要 vLLM-Omni) |
+| `patches/` | SparkStreamer 部署所需的 vLLM-Omni 补丁 |
+| `docs/` | SparkStreamer 训练、推理与部署文档 |
 
 权重、数据集、checkpoint 和生成的视频均有意不纳入仓库。
 
@@ -352,6 +369,11 @@ CKPT_LOW=path/to/distill_low_noise_model.pt \
   稀疏 + 低秩注意力设计改编自 finetrainers 项目中使用的稀疏注意力处理器。
 - [Hugging Face Diffusers](https://github.com/huggingface/diffusers)
 - [PyTorch](https://github.com/pytorch/pytorch)
+- [SolarWM](https://github.com/Junchao-cs/SolarWM) —— SparkStreamer 的训练器核心与 MiniMax-H3 后端改编自该项目。
+- [vLLM-Omni](https://github.com/vllm-project/vllm-omni) —— SparkStreamer 以 vLLM-Omni 插件形式部署。
+- MiniMax-H3 —— SparkStreamer 所基于的音视频底座模型。
+- PRoPE(Projective Positional Encoding for Multiview Transformers)—— 用于相机条件。
+- [Self Gradient Forcing+](https://github.com/Zihan-Su/Self_Gradient_Forcing_Plus) —— SparkStreamer 最终阶段的分角色 LoRA 沿用该方法。
 
 相关源文件在改编属实现特定之处带有本地致谢注释。在重新分发衍生产物之前,请查阅
 `LICENSE.txt` 中的仓库许可证以及上游项目的许可证。
@@ -363,9 +385,22 @@ CKPT_LOW=path/to/distill_low_noise_model.pt \
 checkpoint 布局,包括原生 Wan 仓库目录、原生 safetensors 以及受支持的 PTH/DCP
 输入。Checkpoint 转换细节有意保留在相应脚本中,标准启动脚本的使用无需关心。
 
+## SparkStreamer:自回归世界模型
+
+SparkStreamer **逐块**生成长音视频:每个块只关注历史和自身,不会看到之后的块,因此生成和
+VAE 解码可以在请求进行中流式完成。底座是 MiniMax-H3(33B),学生模型是一组经七阶段 AV 课程
+训练的 LoRA / RoLA 适配器,以 vLLM-Omni 插件形式部署,从一张 32 GiB 显卡到整机都能运行。
+
+SparkStreamer 使用独立的环境,与上文 Wan 环境分开。安装、快速开始、AV 课程、部署配置和模型权重见
+**[SparkStreamer README](sparkstreamer/README_zh.md)**([English](sparkstreamer/README.md))。
+详细文档:[训练](docs/training.md)、[推理](docs/inference.md)、[部署](docs/deployment.md)。
+
+MiniMax-H3 底座模型不随本仓库分发,并受其自身许可证约束(非 Apache-2.0,带有使用限制)。
+请从发布方获取并在使用前查阅其条款。
+
 ## 许可证
 
-本仓库以 Apache License 2.0 发布。模型权重、数据集、上游依赖以及生成内容可能
+本仓库以 Apache License 2.0 发布,所含第三方代码见 `NOTICE`。模型权重、数据集、上游依赖以及生成内容可能
 有各自独立的许可证和使用限制。
 
 ## Citation
@@ -373,6 +408,16 @@ checkpoint 布局,包括原生 Wan 仓库目录、原生 safetensors 以及受�
 If you use this code or find our work valuable, please cite:
 
 ```bibtex
+@misc{liu2026sparkstreamer,
+  title={SparkStreamer: A Unified Acceleration Framework for Streaming Audio-Visual Generation},
+  author={Yuxi Liu and Zhengyang Huang and Haiming Sun and Shikun Ruan and Tengxu Sun and Tianle Liu and Baole Ai and Ang Wang and Haoyu Li and Jiamang Wang and Lin Qu and Yixiang Cai and Zekun Zhang and Kun Yuan},
+  year={2026},
+  eprint={2612.04263},
+  archivePrefix={arXiv},
+  primaryClass={cs.CV},
+  url={https://arxiv.org/abs/2612.04263},
+}
+
 @misc{liu2026sparkdiffusionmitigatinghighsparsitytrap,
   title={SparkDiffusion: Mitigating the High-Sparsity Trap --- A Unified Framework for up to $265\times$ Single-GPU Acceleration of Visual Generation},
   author={Yuxi Liu and Haoyu Li and Zekun Zhang and Tengxu Sun and Yixiang Cai and Jiayong Li and Yifei Xia and Tianle Liu and Baole Ai and Ang Wang and Jiamang Wang and Lin Qu and Kai Zhang and Kun Yuan and Bin Cui},

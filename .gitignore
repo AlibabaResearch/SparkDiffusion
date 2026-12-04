@@ -29,6 +29,7 @@ datasets/distill/*
 *.gif
 *.mp4
 !assets/demo.mp4
+!assets/sparkstreamer-demo.mp4
 *.tar
 *.tar.gz
 *.gz
@@ -242,3 +243,8 @@ manifest.json
 wandb/
 
 .qoder/
+# SparkStreamer: the vLLM-Omni patch is source; the patched checkout is not
+!patches/*.patch
+third_party/
+# Upload logs of ossutil (they contain access keys)
+ossutil_output/

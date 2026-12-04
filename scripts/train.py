@@ -28,15 +28,9 @@ from imaginaire.utils.config_helper import get_config_module, override
 
 @logging.catch(reraise=True)
 def launch(config: Config, args: argparse.Namespace) -> None:
-    # Need to initialize the distributed environment before calling config.validate() because it tries to synchronize
-    # a buffer across ranks. If you don't do this, then you end up allocating a bunch of buffers on rank 0, and also that
-    # check doesn't actually do anything.
     distributed.init()
 
-    # Check that the config is valid
     config.validate()
-    # Inject trainer seed into dataloader for reproducible data ordering.
-    # OmegaConf struct mode blocks new keys; temporarily disable it.
     from omegaconf import OmegaConf
     _dataloader_train_target = getattr(config.dataloader_train, "_target_", "") if config.dataloader_train is not None else ""
     _dataloader_val_target   = getattr(config.dataloader_val,   "_target_", "") if config.dataloader_val   is not None else ""
@@ -48,22 +42,16 @@ def launch(config: Config, args: argparse.Namespace) -> None:
         OmegaConf.set_struct(config.dataloader_val, False)
         config.dataloader_val.seed = config.trainer.seed
         OmegaConf.set_struct(config.dataloader_val, True)
-    # Freeze the config so developers don't change it during training.
-    config.freeze()  # type: ignore
+    config.freeze()
     trainer = instantiate(config.trainer.type, config=config)
-    # Create the model
     model = instantiate(config.model)
-    # Create the dataloaders.
     dataloader_train = instantiate(config.dataloader_train)
     dataloader_val = instantiate(config.dataloader_val)
-    # Start training
     trainer.train(model, dataloader_train, dataloader_val)
 
 
 if __name__ == "__main__":
-    # Usage: torchrun --nproc_per_node=1 -m scripts.train --config=cosmos_predict2/configs/base/config.py -- experiments=predict2_video2world_training_2b_cosmos_nemo_assets
 
-    # Get the config file from the input arguments.
     parser = argparse.ArgumentParser(description="Training")
     parser.add_argument("--config", help="Path to the config file", required=True)
     parser.add_argument(
@@ -91,5 +79,4 @@ For python-based LazyConfig, use "path.key=value".
         LazyConfig.save_yaml(config, f"{config.job.path_local}/config.yaml")
         print(f"{config.job.path_local}/config.yaml")
     else:
-        # Launch the training job.
         launch(config, args)

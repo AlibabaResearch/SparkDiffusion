@@ -1,0 +1,180 @@
+# Stage 2 of the AV curriculum (causal-multi-dense-fm): teacher-forced chunk-causal flow matching with dense
+# attention, starting from the stage-1 EMA. <STAGE1_HANDOFF_STEP> is filled in by
+# scripts/sparkstreamer/launch_av_training.sh (stage-1 max_steps) or --set.
+# Written for 32 GPUs (SP2, GA 6, global batch 96, 618 steps). Paths are placeholders.
+schema: sparkstreamer.run.v1
+action: train
+name: minimax-h3-causal-multi-dense-fm
+model:
+  family: minimax_h3
+  architecture: minimax-h3-33b
+  checkpoint_path: /path/to/models/MiniMax-H3-diffusers
+  transformer_subfolder: transformer
+  transformer_device_map: null
+  training_mode: lora
+  torch_dtype: bfloat16
+  load_conditioners: false
+  camera_attention_mode: fused_prope
+  attention_head_dim: 128
+  camera_prope_head_dim_start: 96
+  camera_prope_head_dim_end: 128
+  camera_translation_transform: logd4
+  camera_intrinsics_mode: wan_fixed
+  latent_channels: 24
+  latent_height: 48
+  latent_width: 84
+  rows_per_latent: 1008
+  num_frames_per_block: 5
+  max_prior_clean_chunks: 5
+  attention_backend: flex
+  adapter:
+    type: lora
+    target: block_qkvo_ffn
+    rank: 384
+    alpha: 384
+    dropout: 0.0
+    bias: none
+    dtype: bfloat16
+    expected_target_linear_modules: 312
+    expected_trainable_parameters: 2075394048
+data:
+  input_mode: preencoded
+  format: webdataset
+  dataset_name: h3_preencoded_wds
+  transport:
+    kind: local
+    root: /path/to/data/av-latents
+  index_root: /path/to/data/av-latents
+  train_index: splits/train-index.jsonl.gz
+  raw_test_index: splits/raw-test-index.jsonl.gz
+  test_index: splits/test-index.jsonl.gz
+  silence_latents_path: /path/to/data/av-latents/silence/h3-silence-158f.safetensors
+  encoder_contract_path: /path/to/data/av-latents/encoder-contract.json
+  preencode_version: h3.158f.av1
+  silent_v1_rows: false
+  pixel_frames: 158
+  encoded_latents: 47
+  train_target_latents: 45
+  height: 768
+  width: 1344
+  latent_channels: 24
+  latent_height: 48
+  latent_width: 84
+  frame_sampling: contiguous
+  source_fps_policy: audit_only
+  random_start: false
+  resolution_label: default
+  max_relative_translation: 20.0
+  max_camera_absolute_value: 20.0
+  seed: 42
+  num_workers: 4
+  prefetch_factor: 2
+  gcs_prefetch_shards: 32
+distributed:
+  world_size: 32
+  sequence_parallel_size: 2
+  context_parallel_size: 1
+  rank_partition: node_shard
+  sp_peers_share_sample: true
+  sp_peers_share_rng: true
+train:
+  stage: stage1
+  causal_mode: teacher_forcing
+  objective: flow_matching
+  stage1_attention: segmented
+  audio_layout: chunk_causal
+  audio_lag_latents: 12
+  audio_tail: drop
+  audio_window_rule: time_trim
+  audio_condition: data
+  flow_matching:
+    time_sampling: uniform
+    shift: 12.0
+    weighting: trigflow
+    audio_coupling: paired
+  precision: bfloat16
+  micro_batch_size: 1
+  gradient_accumulation_steps: 6
+  global_batch_size: 96
+  max_steps: 618
+  video_timestep_shift: 12.0
+  audio_timestep_shift: 3.0
+  keyframe_noise_augmentation: 0.999
+  audio_loss_weight: 1.0
+  optimizer:
+    name: fp32_master_adamw
+    learning_rate: 3.0e-05
+    betas:
+    - 0.9
+    - 0.95
+    epsilon: 1.0e-08
+    weight_decay: 0.01
+    gradient_clip: 1.0
+    warmup_steps: 31
+    min_lr_ratio: 0.1
+  fsdp:
+    sharding_strategy: FULL_SHARD
+    activation_checkpointing: true
+    preserve_checkpoint_dtype: true
+    param_dtype: null
+    reduce_dtype: float32
+    buffer_dtype: null
+validation:
+  generate_audio: true
+  sample_count: 48
+  selection_seed: 42
+  noise_seed: 42
+  pixel_frames: 158
+  latent_frames: 47
+  fps: 24
+  num_inference_steps: 29
+  eval_sampler:
+    name: chunk_euler
+    num_steps: 29
+  history: gt
+  generate_every_validations: 3
+  max_relative_translation: 20.0
+  max_camera_absolute_value: 20.0
+  validate_every_steps: 103
+  smoke_step: 1
+  passes:
+  - live
+  rollout_latents: 50
+  decode_latents: 47
+  camera_frames: 170
+  balance_by_dataset: true
+  loss_noise_levels:
+  - 0.5
+  - 0.8
+  - 0.92
+  - 0.97
+  - 0.99
+  loss_camera_conditions:
+  - own
+  - static
+  - reversed
+  - stop
+  loss_camera_chunks:
+  - 2
+  - 6
+checkpoint:
+  save_every_steps: 103
+  save_optimizer: true
+  ema:
+    enabled: true
+    dtype: float32
+    sharded: true
+    decay: 0.999
+    start_step: 0
+    update_every_steps: 1
+  save_steps:
+  - 20
+  - 618
+  initialization:
+    student:
+      path: ${SPARKSTREAMER_RUN_ROOT}/stage0p5-av/checkpoint_model_<STAGE1_HANDOFF_STEP>
+      weight_source: ema
+      stage: stage0p5
+runtime:
+  output_dir: ${SPARKSTREAMER_RUN_ROOT}/causal-multi-dense-fm
+  validation_output_dir: ${SPARKSTREAMER_VALIDATION_ROOT}/causal-multi-dense-fm

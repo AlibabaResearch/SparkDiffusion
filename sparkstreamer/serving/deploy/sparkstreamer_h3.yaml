@@ -1,0 +1,33 @@
+# SparkStreamer final-stage (AV curriculum stages 5-7) causal world model. Eager, TP1, strict pure Ulysses.
+# Set exactly one of sparkstreamer_checkpoint_path (a stage 5, 6 or 7 checkpoint_model_<step>
+# directory; stage 7 is served in the SGF+ form of stage 6) or sparkstreamer_merged_transformer
+# (a packed merged export). There is no default checkpoint.
+pipeline: sparkstreamer_h3
+async_chunk: false
+distributed_executor_backend: mp
+dtype: bfloat16
+
+stages:
+  - stage_id: 0
+    devices: "0,1,2,3"
+    max_num_seqs: 1
+    enforce_eager: true
+    model_class_name: SparkStreamerH3Pipeline
+    engine_backend: vllm_omni.experimental.ar_diffusion.engine.ARDiffusionEngine
+    step_execution: true
+    streaming_output: true
+    ulysses_degree: 4
+    default_sampling_params:
+      height: 768
+      width: 1344
+      num_frames: 158
+      num_inference_steps: 4
+      guidance_scale: 1.0
+      fps: 24
+      output_type: pil
+    model_config:
+      # sparkstreamer_checkpoint_path: /path/to/run/causal-few-rola-d2-dmd-cd-sgfplus-extrap/checkpoint_model_<step>
+      ar_diffusion_height: 768
+      ar_diffusion_width: 1344
+      ar_diffusion_kv_config:
+        gpu_memory_fraction: 0.6
