@@ -7,6 +7,11 @@
 #
 #   VLLM_OMNI_SRC=/path/to/vllm-omni   use an existing checkout of 639abb2a9 (no clone)
 set -euo pipefail
+case "${1:-}" in
+    -h|--help) sed -n '4,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    "") ;;
+    *) echo "install_serving.sh takes no arguments (see --help)" >&2; exit 2 ;;
+esac
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VLLM_OMNI_COMMIT=639abb2a9fca94f2f2e0be4df184d3f161e46080
 PATCH="$REPO_ROOT/patches/vllm-omni-639abb2a9.patch"
@@ -21,6 +26,11 @@ fi
 if [[ ! -d "$SRC" ]]; then
     git clone https://github.com/vllm-project/vllm-omni.git "$SRC"
     git -C "$SRC" checkout -q "$VLLM_OMNI_COMMIT"
+fi
+head="$(git -C "$SRC" rev-parse HEAD)"
+if [[ "$head" != "$VLLM_OMNI_COMMIT" ]]; then
+    echo "[install_serving] $SRC is at $head; check out $VLLM_OMNI_COMMIT first" >&2
+    exit 1
 fi
 if git -C "$SRC" apply --reverse --check "$PATCH" 2>/dev/null; then
     echo "[install_serving] patch already applied in $SRC"
