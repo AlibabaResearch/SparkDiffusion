@@ -84,9 +84,11 @@ def _load_manifest(path: str | Path) -> list[dict[str, Any]]:
     if isinstance(document, list):
         if not document:
             raise DataContractError("ingest manifest is an empty list")
-        return [dict(entry) for entry in document]
+        return list(document)
+    if isinstance(document, dict) and sum(1 for line in text.splitlines() if line.strip()) == 1:
+        return [document]
     if document is not None:
-        raise DataContractError("a multi-entry ingest manifest must be a JSON array")
+        raise DataContractError("an ingest manifest must be a JSON array or JSONL (one object per line)")
     entries = []
     for line_number, line in enumerate(text.splitlines(), 1):
         if not line.strip():
