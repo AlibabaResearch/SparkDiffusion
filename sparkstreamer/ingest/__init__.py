@@ -85,8 +85,10 @@ def _load_manifest(path: str | Path) -> list[dict[str, Any]]:
         if not document:
             raise DataContractError("ingest manifest is an empty list")
         return [dict(entry) for entry in document]
+    if isinstance(document, dict):
+        return [document]  # a JSONL manifest with one entry parses as a single object
     if document is not None:
-        raise DataContractError("a multi-entry ingest manifest must be a JSON array")
+        raise DataContractError("ingest manifest must be a JSON array or JSONL objects")
     entries = []
     for line_number, line in enumerate(text.splitlines(), 1):
         if not line.strip():

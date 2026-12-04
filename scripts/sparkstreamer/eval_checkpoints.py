@@ -565,7 +565,7 @@ def _sample_run(
         (staging / "COMPLETE.json").write_text(
             json.dumps(
                 {
-                    "schema": "sparkstreamer.scheme-a-checkpoint-eval.v1",
+                    "schema": "sparkstreamer.checkpoint-eval.v1",
                     "checkpoint": str(checkpoint),
                     "step": step,
                     "kind": plan.kind,

@@ -257,7 +257,7 @@ included in this repository.)
 
 Write every `--set` number with a decimal point (`3.0e-5`, not `3e-5`): PyYAML
 reads `3e-5` as a string. The multi-node launcher runs it as its own stage,
-`bash scripts/sparkstreamer/launch_av_training.sh stage0p5-av --run-root ...` (`--smoke`: 21 steps,
+`bash scripts/sparkstreamer/launch_av_training.sh stage0p5-av --nodes N --run-root ...` (`--smoke`: 21 steps,
 EMA 0.86); stages 2-7 then run with `all-a`. Start it from a checkout other
 than the one a running chain uses. See [Training](../training.md) for node counts and launcher
 options.
@@ -314,7 +314,10 @@ sparkstreamer data mix-h3-av --root /path/to/SolarWM-Data/releases-v1 \
 ```
 
 - Each `--av` is a finished av1 preencode output (`COMPLETE.json`, index,
-  `raw-index.jsonl.gz`, contract, silence); all must share one encoder contract.
+  contract, silence) plus a `raw-index.jsonl.gz` beside it, which the
+  preencode step does not write: copy in the raw WDS index of the same
+  samples (for data from `sparkstreamer ingest`, its
+  `raw-wds/<dataset>/meta.jsonl.gz`). All parts must share one encoder contract.
   They are placed at `<root>/<--av-dest>/partNN/` (`copy`, `hardlink`, or
   `none` to verify an existing placement): the local resolver rejects shards
   that resolve outside the root, so symbolic links do not work.

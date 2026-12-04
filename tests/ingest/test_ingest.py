@@ -64,6 +64,16 @@ class TestManifest:
             parsed = _parse_manifest(_load_manifest(tmp_path / name))
             assert [entry.key for entry in parsed] == ["a", "b"]
 
+    def test_single_entry_jsonl(self, tmp_path: Path) -> None:
+        (tmp_path / "one.jsonl").write_text(json.dumps(_entry(key="a")) + "\n")
+        parsed = _parse_manifest(_load_manifest(tmp_path / "one.jsonl"))
+        assert [entry.key for entry in parsed] == ["a"]
+
+    def test_non_object_manifest_rejected(self, tmp_path: Path) -> None:
+        (tmp_path / "bad.json").write_text("3")
+        with pytest.raises(DataContractError, match="JSON array or JSONL objects"):
+            _load_manifest(tmp_path / "bad.json")
+
     def test_prompt_text_and_scene(self) -> None:
         parsed = _parse_manifest(
             [
