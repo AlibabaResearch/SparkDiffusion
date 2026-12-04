@@ -71,15 +71,15 @@ The released model is the **stage 7** checkpoint
 (`causal-few-rola-d2-dmd-cd-sgfplus-extrap`, step 600: chunk-causal AV, RoLA
 sparse attention, SGF+ four-step sampler, MXFP8 QAT), published as
 [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
-(gated: accept the MiniMax H3 Community License terms on the page). It holds:
+under the MiniMax H3 Community License. All files sit at the repository root,
+so the download directory is the checkpoint directory:
 
-- `SparkStreamer-H3-33B-158F-4Step-FP8/`: `adapter.pt` (**live weights, the released
-  model**), `ema.pt` (EMA, for comparison), `checkpoint-manifest.json` and
-  `COMPLETE.json`, with the model card, license and provenance files.
-  Inference only; it has no optimizer state for resuming;
-- `support/`: the silence latents and encoder contract of the training data,
-  to be used with this model;
-- `config.json`: an index of the releases in the repository.
+- `adapter.pt` (**live weights, the released model**), `ema.pt` (EMA, for
+  comparison), `checkpoint-manifest.json` and `COMPLETE.json`, with the model
+  card, license and provenance files. Inference only; it has no optimizer state
+  for resuming;
+- `h3_silence_153_158_170.safetensors` and `encoder_contract.json`: the silence
+  latents and encoder contract of the training data, to be used with this model.
 
 The MiniMax-H3 base is not included: convert the official
 [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) weights to the
@@ -152,18 +152,18 @@ conditions of each case once (text, anchor latent, cameras), then
 CONFIG=sparkstreamer/configs/infer-causal-few-rola-d2-dmd-cd-sgfplus-source-length-sp8.yaml
 torchrun --standalone --nproc-per-node=8 -m sparkstreamer infer --config $CONFIG \
   --set model.checkpoint_path=$BASE \
-  --set checkpoint.resume_from=$PKG/SparkStreamer-H3-33B-158F-4Step-FP8 --set checkpoint.weight_source=live \
+  --set checkpoint.resume_from=$PKG --set checkpoint.weight_source=live \
   --set inference.expected_step=600 --set inference.phase=prepare \
   --set inference.plan=plan.json --set inference.dataset_root=/path/to/test-set \
   --set inference.work_dir=/path/to/work --set runtime.output_dir=/path/to/out/prepare \
-  --set data.silence_latents_path=$PKG/support/h3_silence_153_158_170.safetensors \
-  --set data.encoder_contract_path=$PKG/support/encoder_contract.json
+  --set data.silence_latents_path=$PKG/h3_silence_153_158_170.safetensors \
+  --set data.encoder_contract_path=$PKG/encoder_contract.json
 
 SPARKSTREAMER_QAT_PACK=kernels SPARKSTREAMER_VAE_TILING=1 SPARKSTREAMER_VAE_TILES=1 \
 SPARKSTREAMER_VAE_TILES_PIPELINE=1 SPARKSTREAMER_FAST_VAE_GRAPH=0 \
 torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
-  --bundle $BASE --checkpoint $PKG/SparkStreamer-H3-33B-158F-4Step-FP8 --weights live \
-  --silence $PKG/support/h3_silence_153_158_170.safetensors \
+  --bundle $BASE --checkpoint $PKG --weights live \
+  --silence $PKG/h3_silence_153_158_170.safetensors \
   --plan plan.json --cases /path/to/work/cases --frames source \
   --tp 4 --sp 1 --quant on --opt on --provider triton --output-dir /path/to/out/vllm
 ```

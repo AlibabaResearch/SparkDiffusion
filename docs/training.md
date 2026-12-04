@@ -73,7 +73,7 @@ converter above. The released product of this curriculum, the stage-7
 4-step MXFP8 model (inference-only; it has no optimizer state for resuming),
 is
 [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
-(gated); download commands are in
+(MiniMax H3 Community License); download commands are in
 [Released weights](inference.md#released-weights).
 
 ## The AV curriculum

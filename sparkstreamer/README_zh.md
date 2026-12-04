@@ -59,13 +59,12 @@ VAE 解码可以在请求进行中流式完成。一次会话以文本、首帧�
 发布的模型是**阶段 7** 的 checkpoint(`causal-few-rola-d2-dmd-cd-sgfplus-extrap`,第 600 步:块因果
 音视频、RoLA 稀疏注意力、SGF+ 四步采样、MXFP8 QAT),发布在
 [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
-(需先在页面上同意 MiniMax H3 社区许可协议)。仓库包含:
+(MiniMax H3 社区许可协议)。所有文件都在仓库根目录,下载目录就是 checkpoint 目录:
 
-- `SparkStreamer-H3-33B-158F-4Step-FP8/`:`adapter.pt`(**live 权重,即发布模型**)、`ema.pt`(EMA,供对比)、
-  `checkpoint-manifest.json` 和 `COMPLETE.json`,以及模型卡、许可证和来源记录。只用于推理,
-  不含续训所需的优化器状态;
-- `support/`:训练数据的静音 latent 和编码器约定,推理时请使用这两份文件;
-- `config.json`:仓库内各发布目录的索引。
+- `adapter.pt`(**live 权重,即发布模型**)、`ema.pt`(EMA,供对比)、`checkpoint-manifest.json` 和
+  `COMPLETE.json`,以及模型卡、许可证和来源记录。只用于推理,不含续训所需的优化器状态;
+- `h3_silence_153_158_170.safetensors` 和 `encoder_contract.json`:训练数据的静音 latent 和编码器约定,
+  推理时请使用这两份文件。
 
 MiniMax-H3 底座不在发布内容里:请用 `scripts/sparkstreamer/convert_h3_training_weights.py` 把官方
 [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) 权重转换为 Diffusers 格式,适配器加载在它上面。
@@ -127,18 +126,18 @@ python scripts/sparkstreamer/check_qat_backend.py --verify
 CONFIG=sparkstreamer/configs/infer-causal-few-rola-d2-dmd-cd-sgfplus-source-length-sp8.yaml
 torchrun --standalone --nproc-per-node=8 -m sparkstreamer infer --config $CONFIG \
   --set model.checkpoint_path=$BASE \
-  --set checkpoint.resume_from=$PKG/SparkStreamer-H3-33B-158F-4Step-FP8 --set checkpoint.weight_source=live \
+  --set checkpoint.resume_from=$PKG --set checkpoint.weight_source=live \
   --set inference.expected_step=600 --set inference.phase=prepare \
   --set inference.plan=plan.json --set inference.dataset_root=/path/to/test-set \
   --set inference.work_dir=/path/to/work --set runtime.output_dir=/path/to/out/prepare \
-  --set data.silence_latents_path=$PKG/support/h3_silence_153_158_170.safetensors \
-  --set data.encoder_contract_path=$PKG/support/encoder_contract.json
+  --set data.silence_latents_path=$PKG/h3_silence_153_158_170.safetensors \
+  --set data.encoder_contract_path=$PKG/encoder_contract.json
 
 SPARKSTREAMER_QAT_PACK=kernels SPARKSTREAMER_VAE_TILING=1 SPARKSTREAMER_VAE_TILES=1 \
 SPARKSTREAMER_VAE_TILES_PIPELINE=1 SPARKSTREAMER_FAST_VAE_GRAPH=0 \
 torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
-  --bundle $BASE --checkpoint $PKG/SparkStreamer-H3-33B-158F-4Step-FP8 --weights live \
-  --silence $PKG/support/h3_silence_153_158_170.safetensors \
+  --bundle $BASE --checkpoint $PKG --weights live \
+  --silence $PKG/h3_silence_153_158_170.safetensors \
   --plan plan.json --cases /path/to/work/cases --frames source \
   --tp 4 --sp 1 --quant on --opt on --provider triton --output-dir /path/to/out/vllm
 ```

@@ -19,7 +19,7 @@ curriculum configs here.
 
 The released stage-7 model (live adapter, step 600) is
 [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
-(gated); download commands are in
+(MiniMax H3 Community License); download commands are in
 [Released weights](../inference.md#released-weights). The converted base
 Diffusers bundle is not released; prepare it locally as described in
 [Training](../training.md#environment-and-base-weights).
