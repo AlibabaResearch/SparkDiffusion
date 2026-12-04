@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="SparkDiffusion" width="520">
 </p>
 
-<h3 align="center">A video-generation acceleration framework: 265× faster DiT inference, and SparkStreamer for real-time autoregressive world models</h3>
+<h3 align="center">A video-generation acceleration framework: 265× faster DiT inference, and SparkStreamer for streaming audio-visual generation</h3>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README_zh.md">简体中文</a>
@@ -18,7 +18,7 @@
 
 ## News
 
-- **2026-12-04**: We released **SparkStreamer**, real-time chunk-causal audio-video generation on MiniMax-H3 33B, with RoLA sparse attention, 4-step distillation and MXFP8 QAT, served on vLLM-Omni. Paper: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263); weights: [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8); see the [SparkStreamer README](sparkstreamer/README.md).
+- **2026-12-04**: We released **SparkStreamer**, a unified acceleration framework for streaming audio-visual generation. It turns the 33B MiniMax-H3 into a chunk-by-chunk generator of video with stereo sound (4 denoising steps per chunk), with RoLA sparse attention and MXFP8 QAT trained in as curriculum stages: a 20 s rollout generates 22.0× faster than native H3 on 4×H200 (DiT time), and the model also runs on consumer RTX 5090 GPUs. Served on vLLM-Omni. Paper: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263); weights: [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8); see the [SparkStreamer README](sparkstreamer/README.md).
 - **2026-10-09**: Community contributor [hiroki-abe-58](https://github.com/hiroki-abe-58) has added ComfyUI support for SparkDiffusion: [ComfyUI-SparkDiffusion](https://github.com/hiroki-abe-58/ComfyUI-SparkDiffusion).
 - **2026-09-25**: We released the SparkDiffusion model weights on Hugging Face: [alibabagroup/sparkdiffusion](https://huggingface.co/collections/alibabagroup/sparkdiffusion).
 
@@ -35,7 +35,7 @@ quantization and self-developed inference operators that require no external
 sparse-attention checkout.
 
 **SparkStreamer** (`sparkstreamer/`) extends the same ideas to
-**block-causal autoregressive** generation: a chunk-causal audio-video world model
+**block-causal autoregressive** generation: a chunk-causal audio-video generator
 on the MiniMax-H3 33B base that generates and decodes a long clip chunk by chunk,
 conditioned on text, a first frame and a camera trajectory. It trains the student
 through a seven-stage AV curriculum (causal flow matching, RoLA sparse attention,
@@ -88,7 +88,7 @@ All released checkpoints are available in the
   checkpoints comparable through the same inference wrappers.
 - **Pluggable sparse-attention registry** so custom attention variants integrate
   without touching the core training/distillation/inference code.
-- **SparkStreamer for autoregressive world models** — chunk-causal audio-video
+- **SparkStreamer for streaming audio-visual generation** — chunk-causal audio-video
   generation with RoLA sparse attention, 4-step distillation, MXFP8 QAT replayed
   exactly at inference, and a vLLM-Omni serving path for one or several GPUs
   ([SparkStreamer README](sparkstreamer/README.md)).
@@ -403,7 +403,7 @@ wrappers: native Wan repository directories, native safetensors, supported
 `.pth` / `.pt` checkpoints, and DCP directories. Checkpoint conversion is not
 required for standard launcher usage.
 
-## SparkStreamer: Autoregressive World Models
+## SparkStreamer: Streaming Audio-Visual Generation
 
 SparkStreamer generates long audio-video clips **chunk by chunk**: every chunk
 attends to the history and itself, never to a later chunk, so generation and VAE

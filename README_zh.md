@@ -2,7 +2,7 @@
   <img src="assets/logo.png" alt="SparkDiffusion" width="520">
 </p>
 
-<h3 align="center">视频生成加速框架:DiT 推理加速 265×,并以 SparkStreamer 支持实时自回归世界模型</h3>
+<h3 align="center">视频生成加速框架:DiT 推理加速 265×,并以 SparkStreamer 支持流式音视频生成</h3>
 
 <p align="center">
   <a href="README.md">English</a> | <a href="README_zh.md">简体中文</a>
@@ -18,7 +18,7 @@
 
 ## 最新动态
 
-- **2026-12-04**:我们发布了 **SparkStreamer**:基于 MiniMax-H3 33B 的实时块因果音视频生成,结合 RoLA 稀疏注意力、4 步蒸馏与 MXFP8 QAT,基于 vLLM-Omni 部署。论文:[arXiv:2612.04263](https://arxiv.org/abs/2612.04263);权重:[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8);见 [SparkStreamer README](sparkstreamer/README_zh.md)。
+- **2026-12-04**:我们发布了 **SparkStreamer**:面向流式音视频生成的统一加速框架。它把 33B 的 MiniMax-H3 改造成逐块生成视频与立体声的模型(每块 4 步去噪),RoLA 稀疏注意力与 MXFP8 QAT 作为课程阶段训练进模型:在 4×H200 上生成 20 秒视频比原生 H3 快 22.0×(DiT 时间),也可在消费级 RTX 5090 上运行。基于 vLLM-Omni 部署。论文:[arXiv:2612.04263](https://arxiv.org/abs/2612.04263);权重:[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8);见 [SparkStreamer README](sparkstreamer/README_zh.md)。
 - **2026-10-09**:社区贡献者 [hiroki-abe-58](https://github.com/hiroki-abe-58) 为 SparkDiffusion 提供了 ComfyUI 支持:
   [ComfyUI-SparkDiffusion](https://github.com/hiroki-abe-58/ComfyUI-SparkDiffusion)。
 - **2026-09-25**:我们在 Hugging Face 上发布了 SparkDiffusion 模型权重:
@@ -36,7 +36,7 @@
 无需任何外部稀疏注意力代码库的自研推理算子。
 
 **SparkStreamer**(`sparkstreamer/`)把同样的思路扩展到**块因果自回归**
-生成:基于 MiniMax-H3 33B 底座的块因果音视频世界模型,以文本、首帧和相机轨迹为条件,
+生成:基于 MiniMax-H3 33B 底座的块因果音视频生成模型,以文本、首帧和相机轨迹为条件,
 逐块生成并解码长视频。学生模型经过七阶段 AV 课程训练(因果 flow matching、RoLA 稀疏
 注意力、因果一致性蒸馏、带 DMD 的 SGF / SGF+、MXFP8 量化感知训练),并以 vLLM-Omni
 插件形式部署,支持流式解码、KV 卸载和打包 MXFP8 算子。
@@ -81,7 +81,7 @@
 - **Wan 2.1 & Wan 2.2 支持**:覆盖 T2V 与 I2V,稠密/稀疏/蒸馏 checkpoint 可通过同一
   套推理封装脚本对比。
 - **可插拔稀疏注意力注册表**:自定义注意力变体无需改动核心训练/蒸馏/推理代码即可接入。
-- **SparkStreamer 自回归世界模型**:块因果音视频生成,RoLA 稀疏注意力、4 步蒸馏、推理端精确回放的
+- **SparkStreamer 流式音视频生成**:块因果音视频生成,RoLA 稀疏注意力、4 步蒸馏、推理端精确回放的
   MXFP8 QAT,以及支持单卡和多卡的 vLLM-Omni 部署路径([SparkStreamer README](sparkstreamer/README_zh.md))。
 
 ## 仓库结构
@@ -385,7 +385,7 @@ CKPT_LOW=path/to/distill_low_noise_model.pt \
 checkpoint 布局,包括原生 Wan 仓库目录、原生 safetensors 以及受支持的 PTH/DCP
 输入。Checkpoint 转换细节有意保留在相应脚本中,标准启动脚本的使用无需关心。
 
-## SparkStreamer:自回归世界模型
+## SparkStreamer:流式音视频生成
 
 SparkStreamer **逐块**生成长音视频:每个块只关注历史和自身,不会看到之后的块,因此生成和
 VAE 解码可以在请求进行中流式完成。底座是 MiniMax-H3(33B),学生模型是一组经七阶段 AV 课程
