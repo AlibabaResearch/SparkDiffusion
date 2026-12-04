@@ -257,7 +257,7 @@ included in this repository.)
 
 Write every `--set` number with a decimal point (`3.0e-5`, not `3e-5`): PyYAML
 reads `3e-5` as a string. The multi-node launcher runs it as its own stage,
-`bash scripts/sparkstreamer/launch_av_training.sh stage0p5-av --run-root ...` (`--smoke`: 21 steps,
+`bash scripts/sparkstreamer/launch_av_training.sh stage0p5-av --nodes N --run-root ...` (`--smoke`: 21 steps,
 EMA 0.86); stages 2-7 then run with `all-a`. Start it from a checkout other
 than the one a running chain uses. See [Training](../training.md) for node counts and launcher
 options.
