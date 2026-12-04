@@ -314,7 +314,10 @@ sparkstreamer data mix-h3-av --root /path/to/SolarWM-Data/releases-v1 \
 ```
 
 - Each `--av` is a finished av1 preencode output (`COMPLETE.json`, index,
-  `raw-index.jsonl.gz`, contract, silence); all must share one encoder contract.
+  contract, silence) plus a `raw-index.jsonl.gz` beside it, which the
+  preencode step does not write: copy in the raw WDS index of the same
+  samples (for data from `sparkstreamer ingest`, its
+  `raw-wds/<dataset>/meta.jsonl.gz`). All parts must share one encoder contract.
   They are placed at `<root>/<--av-dest>/partNN/` (`copy`, `hardlink`, or
   `none` to verify an existing placement): the local resolver rejects shards
   that resolve outside the root, so symbolic links do not work.
