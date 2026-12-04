@@ -6,8 +6,9 @@ block-causal, sparse-attention, MXFP8-ready autoregressive audio-video generator
 methods each stage adds, data preparation, the multi-node launcher, and the
 checkpoint, resume, EMA, memory, and validation contracts.
 
-For single-stage commands of the released SolarWM recipe (Stage0.5, Stage1
-TF-AnyFlow, Stage2 SGF) see the
+For single-stage commands of the released SolarWM recipe (SolarWM's own stage
+names Stage0.5, Stage1 TF-AnyFlow and Stage2 SGF, not the curriculum stages
+here) see the
 [MiniMax-H3 backend reference](backends/minimax-h3.md). For inference of the
 checkpoints produced here see [Inference](inference.md).
 
@@ -182,7 +183,7 @@ error and self-consistency residual).
 
 ### SGF and joint audio-video DMD (stage 5)
 
-Stage2 SGF (Self-Gradient Forcing, `causal_mode: self_gradient_forcing`,
+SGF (Self-Gradient Forcing; the code's `stage2` trainer, `causal_mode: self_gradient_forcing`,
 `sgf.py`, `sgf_rollout_av.py`, `stage2_av.py`) rolls the student over its own
 history with the four-step sampler (`train.num_denoising_steps: 4`, exit step
 drawn per rank) and replays the rollout with gradients. The student loss is
@@ -240,7 +241,7 @@ are logged with a `writer_` prefix under `train.diagnostics.param_groups`.
 
 `train.crossdistill` (`crossdistill.py`, `crossdistill_config.py`) adds a PCM
 term from a frozen causal trajectory teacher
-(`checkpoint.initialization.pcm_teacher`) to Stage2 SGF + DMD. It is not part
+(`checkpoint.initialization.pcm_teacher`) to SGF + DMD (stages 5-7). It is not part
 of the AV curriculum, and this release ships no config or launcher entry
 for it. Frozen
 teachers may be kept on the host between forwards with
@@ -297,7 +298,7 @@ together with video.
 | `seed` | `0` | Seed of the length draw |
 | `score_stride` | `45` | Window stride, a positive multiple of 5 |
 
-It requires the Stage2 SGF student with `train.audio_layout: chunk_causal` and
+It requires an SGF student (stages 5-7) with `train.audio_layout: chunk_causal` and
 `train.audio_dmd`. Longer rollouts cost proportionally more time and memory
 per step. Stage 7 sets the defaults above and trains 600 steps from the stage-6
 final with the EMA in host memory (`checkpoint.ema.device: cpu`): the fp32 EMA

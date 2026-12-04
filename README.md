@@ -90,7 +90,8 @@ All released checkpoints are available in the
   without touching the core training/distillation/inference code.
 - **SparkStreamer for streaming audio-visual generation** — chunk-causal audio-video
   generation with RoLA sparse attention, 4-step distillation, MXFP8 QAT replayed
-  exactly at inference, and a vLLM-Omni serving path for one or several GPUs
+  exactly at inference, and a vLLM-Omni serving path for several GPUs (one GPU needs a packed
+  merged transformer, not in this release)
   ([SparkStreamer README](sparkstreamer/README.md)).
 
 ## Repository Layout
@@ -409,7 +410,7 @@ SparkStreamer generates long audio-video clips **chunk by chunk**: every chunk
 attends to the history and itself, never to a later chunk, so generation and VAE
 decode stream while the request runs. The backbone is MiniMax-H3 (33B); the
 student is a set of LoRA / RoLA adapters trained through a seven-stage AV
-curriculum and served as a vLLM-Omni plugin, from one 32 GiB GPU to a node.
+curriculum and served as a vLLM-Omni plugin on several GPUs (the one-GPU route needs a packed merged transformer, which this release does not include).
 
 SparkStreamer has its own environments, separate from the Wan environment above.
 Installation, quick start, the AV curriculum, deployment profiles and model
