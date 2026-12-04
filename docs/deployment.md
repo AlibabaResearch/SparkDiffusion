@@ -154,15 +154,18 @@ latent and cameras.
 - `--silence`: the silence latents of the training data
   (`h3_silence_153_158_170.safetensors`; `support/` of the released weights).
   Without it the pipeline encodes silence with the base's audio VAE.
-- `--checkpoint` (an AV-curriculum `checkpoint_model_<step>` adapter
-  directory) **or** `--merged` (a pre-merged deployment transformer
+- `--checkpoint` (an adapter checkpoint directory: the released
+  `SparkStreamer-H3-33B-158F-4Step-FP8/` or a `checkpoint_model_<step>` of your own run) **or** `--merged` (a pre-merged deployment transformer
   directory). You must pass exactly one of them.
 - `--cases`: `<work_dir>/cases/<key>/` with `condition.safetensors`,
   `first.png` and `READY.json`. These are written by the native prepare phase
   (`sparkstreamer infer` with `inference.phase=prepare`). For 158-frame parity
   runs they are written by
   `scripts/sparkstreamer/eval_checkpoints.py --prepare-only --export-vllm-cases <dir>`.
-- `--plan`: a non-empty JSON array of `{"key", "num_frames", "fps"?}` rows.
+- `--plan`: a non-empty JSON array of `{"key", "dataset", "num_frames", "fps"}`
+  rows. `vllm_infer.py` reads `key`, `num_frames` and `fps` (default 24); the
+  native prepare phase that writes `--cases` from the same plan also requires
+  `dataset` and `fps`, so write all four.
   `--frames 158` truncates each case to the release length. `--frames source`
   uses the plan length.
 
@@ -268,7 +271,7 @@ unset NCCL_SHM_DISABLE NCCL_SOCKET_IFNAME # single host: keep NCCL's peer transp
 
 torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
     --bundle /path/to/models \
-    --checkpoint /path/to/run/<stage>/checkpoint_model_<step> --weights ema \
+    --checkpoint /path/to/SparkStreamer-H3-33B-158F-4Step-FP8 --weights live \
     --plan /path/to/plan.json --cases /path/to/work/cases \
     --frames 158 --tp 4 --sp 1 \
     --quant on --opt on --provider triton \
@@ -319,8 +322,8 @@ diffusion engine (`ARDiffusionEngine`, `step_execution: true`,
 on four devices with pure Ulysses (`ulysses_degree: 4`, TP1) at 1344x768, 158
 frames, 4 steps, `guidance_scale` 1.0. Put deployment switches in its
 `model_config` (§8.2), and set exactly one of `sparkstreamer_checkpoint_path`
-(a stage 5, 6 or 7 `checkpoint_model_<step>` directory, for example
-`/path/to/run/causal-few-rola-d2-dmd-cd-sgfplus-extrap/checkpoint_model_<step>`;
+(a stage 5, 6 or 7 checkpoint directory, for example the released
+`/path/to/SparkStreamer-H3-33B-158F-4Step-FP8` or `/path/to/run/causal-few-rola-d2-dmd-cd-sgfplus-extrap/checkpoint_model_<step>`;
 stage 7 is served in the SGF+ form of stage 6) or
 `sparkstreamer_merged_transformer` to your weights. There is no default
 checkpoint: the pipeline refuses to start without one. The batch runner above is the
@@ -380,10 +383,11 @@ The provider decides which kernel runs the sparse attention:
 If sparse timings look dense, pass `--provider triton` (`ROLA_PROVIDER=triton`)
 and check the log line `[sparkstreamer] RoLA on: provider=triton ...`.
 
-On SM90 an opt-in TMA/wgmma variant of the sparse kernel exists
-(`SPARKSTREAMER_BSA_TMA=1`). It only activates with block size 128 (trained
-checkpoints use 64) and has not been verified bit-identical on Hopper. Leave
-it off.
+On SM90 (H100 / H200) a TMA/wgmma variant of the sparse kernel
+(`serving/hopper_kernels.py`, `SPARKSTREAMER_BSA_TMA=1`) handles block sizes 64
+and 128. `vllm_infer.py --opt on` turns it on for SM90 cards, and the H200
+timings in this guide use it. Set `SPARKSTREAMER_BSA_TMA=0` to fall back to
+the Triton kernel; never set it to 1 on other GPUs.
 
 ### 5.3 GEMM backend for packed weights (chosen from the card)
 
@@ -579,7 +583,7 @@ The pipeline reads these from `OmniDiffusionConfig.model_config`
 
 | Key | Meaning |
 |---|---|
-| `sparkstreamer_checkpoint_path` / `sparkstreamer_checkpoint_weights` | Adapter checkpoint directory / `ema` (default) or `live` |
+| `sparkstreamer_checkpoint_path` / `sparkstreamer_checkpoint_weights` | Adapter checkpoint directory / `live` (default, `adapter.pt`) or `ema` |
 | `sparkstreamer_merged_transformer` | Merged transformer directory. If set, the adapter path is not used |
 | `sparkstreamer_quant` | `auto` \| `off` \| `on` (§6) |
 | `sparkstreamer_rola_enabled`, `_rank`, `_topk_ratio`, `_block_size`, `_provider`, `_fallback`, `_dense_chunks`, `_force_current_block`, `_checkpoint_path` | RoLA (normally filled from the checkpoint contract; explicit values must match training) |

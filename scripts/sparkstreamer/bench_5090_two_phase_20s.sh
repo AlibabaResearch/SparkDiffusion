@@ -50,7 +50,7 @@ if [[ -n "${MERGED}" ]]; then
   WEIGHT_ARGS=(--merged "${MERGED}")
 else
   COMMON_ENV+=(SPARKSTREAMER_QAT_PACK=kernels)
-  WEIGHT_ARGS=(--checkpoint "${CHECKPOINT}" --weights "${WEIGHTS:-ema}" --quant "${QUANT:-auto}")
+  WEIGHT_ARGS=(--checkpoint "${CHECKPOINT}" --weights "${WEIGHTS:-live}" --quant "${QUANT:-auto}")
 fi
 
 run_case() {

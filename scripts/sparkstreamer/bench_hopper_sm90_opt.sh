@@ -54,7 +54,7 @@ else
   # Adapter path: SPARKSTREAMER_QAT_PACK=kernels + --quant auto mounts packed kernels
   # automatically (do NOT pass --quantization qat with --checkpoint).
   COMMON_ENV+=(SPARKSTREAMER_QAT_PACK=kernels)
-  WEIGHT_ARGS=(--checkpoint "${CHECKPOINT}" --weights "${WEIGHTS:-ema}" --quant "${QUANT:-auto}")
+  WEIGHT_ARGS=(--checkpoint "${CHECKPOINT}" --weights "${WEIGHTS:-live}" --quant "${QUANT:-auto}")
 fi
 
 run_case() {
