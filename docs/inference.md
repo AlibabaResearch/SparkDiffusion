@@ -275,7 +275,8 @@ checkpoint:
   weight_source: ema          # must be explicit: live or ema
 ```
 
-- Source-length inference is Stage2 SGF only and requires an explicit
+- Source-length inference is for SGF checkpoints only (curriculum stages 5-7;
+  the code calls this trainer `stage2`) and requires an explicit
   `checkpoint.weight_source` and a positive `inference.expected_step`.
 - `phase: prepare` only writes the condition cache under `work_dir`;
   `generate` reuses it. The cache does not depend on `model.rola` or

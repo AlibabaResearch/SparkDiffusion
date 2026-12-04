@@ -29,7 +29,8 @@ text prompt, a first frame and a camera trajectory.
   multi-step base into a 4-step chunk-causal student with RoLA sparse
   attention and MXFP8 quantization-aware training.
 - **Serving**: a vLLM-Omni plugin with streaming decode, KV offload,
-  block-sparse RoLA kernels and packed MXFP8 GEMMs, on one or several GPUs.
+  block-sparse RoLA kernels and packed MXFP8 GEMMs, on several GPUs (one GPU
+  needs a packed merged transformer, not in this release).
 
 ```
 text + first frame + camera trajectory
@@ -59,9 +60,10 @@ If the player does not load, [download the demo](../assets/sparkstreamer-demo.mp
   only replayed at inference; there is no post-training quantization.
 - **Length extrapolation**: the released stage trains on mixed-length rollouts
   (up to 145 latents), for long videos beyond the 158-frame training clips.
-- **Deployment from one consumer GPU to a node**: a single-card route that
-  streams weights and KV from the host (33B on one 32 GiB card), and a
-  tensor / sequence-parallel route with tile-parallel VAE decode.
+- **Deployment from consumer GPUs to a node**: a tensor / sequence-parallel
+  route with tile-parallel VAE decode, and a single-card route that streams
+  weights and KV from the host (33B on one 32 GiB card; it needs a packed
+  merged transformer, which this release does not include).
 
 ## Model Weights
 
@@ -260,7 +262,7 @@ and whether to enable the fast path (cached condition K/V, fused RoPE + PRoPE).
 
 | Profile | Hardware, length | Route |
 | --- | --- | --- |
-| A | 1x RTX 5090 (32 GiB), 158 frames | Single card: weights and KV streamed from the host |
+| A | 1x RTX 5090 (32 GiB), 158 frames | Single card: weights and KV streamed from the host (needs a packed merged transformer, not released) |
 | B | 4x RTX 5090, 158 frames | Tensor parallel, tile-parallel VAE decode, fast path |
 | C | 4x RTX 5090, 481 frames (20 s) | Profile B with two-phase VAE decode |
 | D | 4x H100 / H200, 481 or 719 frames | Tensor parallel, SM90 TMA sparse kernel, FP8 GEMM |

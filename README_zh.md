@@ -389,7 +389,7 @@ checkpoint 布局,包括原生 Wan 仓库目录、原生 safetensors 以及受�
 
 SparkStreamer **逐块**生成长音视频:每个块只关注历史和自身,不会看到之后的块,因此生成和
 VAE 解码可以在请求进行中流式完成。底座是 MiniMax-H3(33B),学生模型是一组经七阶段 AV 课程
-训练的 LoRA / RoLA 适配器,以 vLLM-Omni 插件形式部署,从一张 32 GiB 显卡到整机都能运行。
+训练的 LoRA / RoLA 适配器,以 vLLM-Omni 插件形式在多卡上部署(单张 32 GiB 显卡要用打包合并的 transformer,本次未发布)。
 
 SparkStreamer 使用独立的环境,与上文 Wan 环境分开。安装、快速开始、AV 课程、部署配置和模型权重见
 **[SparkStreamer README](sparkstreamer/README_zh.md)**([English](sparkstreamer/README.md))。
