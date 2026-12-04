@@ -514,6 +514,11 @@ def generate(args):
     if av and shard is None:
         shard = world
     model, lora = build_source_student(cfg, modules, local_rank=local, frozen_base_shard_size=shard)
+    # Loading materializes the whole base on every GPU before sharding; return the freed part to the
+    # device. Otherwise NCCL, which allocates outside PyTorch's cache, has ~5 GB left on an 80 GB GPU
+    # and the first sequence-parallel all_to_all fails with "NCCL Error 1: unhandled cuda error".
+    gc.collect()
+    torch.cuda.empty_cache()
     weights_id = load_initial_weights(
         dict(path=args.checkpoint, stage="stage2", weight_source=args.weight_source), lora
     )
