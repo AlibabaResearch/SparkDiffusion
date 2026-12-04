@@ -2132,7 +2132,7 @@ class SparkARPipeline(nn.Module, SupportImageInput, SupportsComponentDiscovery):
                     "(SPARKSTREAMER_MERGED_TRANSFORMER) to a packed merged export"
                 )
             weights = str(
-                config.get("sparkstreamer_checkpoint_weights") or os.environ.get("SPARKSTREAMER_CHECKPOINT_WEIGHTS") or "ema"
+                config.get("sparkstreamer_checkpoint_weights") or os.environ.get("SPARKSTREAMER_CHECKPOINT_WEIGHTS") or "live"
             )
             self._adapter = load_sparkar_adapter(checkpoint, weights=weights)
             self._av = self._adapter.audio_layout == "chunk_causal"

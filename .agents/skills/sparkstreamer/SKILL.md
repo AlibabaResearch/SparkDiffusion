@@ -67,7 +67,7 @@ Key switches: `CKPT=last|all|"206 412"`, `WEIGHTS="live ema"`, `QUANT=auto|on|of
 
 ## 4. Fast Serving on vLLM-Omni (4 Hardware Profiles)
 
-Required paths: `BUNDLE` (holds `SolarWM-h3-33B-base/`), `PLAN` (case JSON), `CASES` (pre-encoded conditions), and either `MERGED` (packed MXFP8 dir → `--merged "$MERGED"`) or `CHECKPOINT` (LoRA adapter dir → add `SPARKSTREAMER_QAT_PACK=kernels` and pass `--checkpoint "$CHECKPOINT" --weights ema --quant auto`; do **not** pass `--quantization qat`).
+Required paths: `BUNDLE` (the converted MiniMax-H3 base from `convert_h3_training_weights.py`, or a models dir holding `SolarWM-h3-33B-base/`), `PLAN` (case JSON), `CASES` (pre-encoded conditions), and either `MERGED` (packed MXFP8 dir → `--merged "$MERGED"`) or `CHECKPOINT` (LoRA adapter dir, e.g. the released `SparkStreamer-H3-33B-158F-4Step-FP8/` → add `SPARKSTREAMER_QAT_PACK=kernels` and pass `--checkpoint "$CHECKPOINT" --weights live --quant auto`; do **not** pass `--quantization qat`).
 
 ```bash
 <switches> torchrun --standalone --nproc-per-node=<N> scripts/sparkstreamer/vllm_infer.py \
@@ -78,7 +78,7 @@ Required paths: `BUNDLE` (holds `SolarWM-h3-33B-base/`), `PLAN` (case JSON), `CA
 
 | Profile | Hardware & Length | Switches | Args |
 |---|---|---|---|
-| **A** | 1×RTX 5090 (32 GiB), 158 f | `SPARKSTREAMER_SINGLE_CARD=1 SPARKSTREAMER_VIDEO_VAE_DTYPE=float16 SPARKSTREAMER_VAE_TILING=1` (126.7 s E2E, 29.1 GiB) | `N=1 --frames 158 --opt off` |
+| **A** | 1×RTX 5090 (32 GiB), 158 f; needs `MERGED` (not released) | `SPARKSTREAMER_SINGLE_CARD=1 SPARKSTREAMER_VIDEO_VAE_DTYPE=float16 SPARKSTREAMER_VAE_TILING=1` (126.7 s E2E, 29.1 GiB) | `N=1 --frames 158 --opt off` |
 | **B** | 4×RTX 5090, 158 f (6.6 s) | `SPARKSTREAMER_ALLOW_TP=1 SPARKSTREAMER_VIDEO_VAE_DTYPE=float16 SPARKSTREAMER_VAE_TILING=1 SPARKSTREAMER_VAE_TILES=1 SPARKSTREAMER_VAE_TILES_ASYNC=0 SPARKSTREAMER_VAE_TWO_PHASE=0` (30.65 s E2E, 31.35 GiB) | `N=4 --frames 158 --opt on` |
 | **C** | 4×RTX 5090, 481 f (20 s) | Profile B (resident GPU KV + serial Tile VAE, 96.62 s E2E, 31.06 GiB); add `SPARKSTREAMER_VAE_TWO_PHASE=1` if VRAM is tighter | `N=4 --frames 481 --opt on` |
 | **D** | 4×H200 / H100 (SM90), 481 / 719 f | `SPARKSTREAMER_ALLOW_TP=1 SPARKSTREAMER_FAST=1 SPARKSTREAMER_FUSE_ROPE_PROPE=1 SPARKSTREAMER_BSA_TMA=1 SPARKSTREAMER_AV_WINDOW_CACHE=auto SPARKSTREAMER_VIDEO_VAE_DTYPE=float16 SPARKSTREAMER_VAE_TILING=1 SPARKSTREAMER_VAE_TILES=1` (33.0 s DiT / 14.6 fps / 22.0× vs. native H3, 62.8 GiB; `fp8` GEMM, single-pass FP8 quant, `window_kv`/`kv_lr_frozen`, AdaLN plan cache, and 3-stage TMA are automatic under `--opt on`) | `N=4 --frames 481 --opt on` |

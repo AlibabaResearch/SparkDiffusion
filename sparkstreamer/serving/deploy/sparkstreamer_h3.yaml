@@ -1,6 +1,6 @@
-# SparkStreamer final-stage (AV curriculum stages 5-7) causal world model. Eager, TP1, strict pure Ulysses.
-# Set exactly one of sparkstreamer_checkpoint_path (a stage 5, 6 or 7 checkpoint_model_<step>
-# directory; stage 7 is served in the SGF+ form of stage 6) or sparkstreamer_merged_transformer
+# SparkStreamer final-stage (AV curriculum stages 5-7) chunk-causal model. Eager, TP1, strict pure Ulysses.
+# Set exactly one of sparkstreamer_checkpoint_path (a stage 5, 6 or 7 checkpoint directory, such as the
+# released SparkStreamer-H3-33B-158F-4Step-FP8/; stage 7 is served in the SGF+ form of stage 6) or sparkstreamer_merged_transformer
 # (a packed merged export). There is no default checkpoint.
 pipeline: sparkstreamer_h3
 async_chunk: false

@@ -196,7 +196,8 @@ def main() -> int:
         "--quantization", default="",
         help="engine quantization_config for a packed checkpoint (e.g. qat); the weights already carry codes/scales",
     )
-    parser.add_argument("--weights", default="ema", choices=["live", "ema"])
+    parser.add_argument("--weights", default="live", choices=["live", "ema"],
+                        help="live (adapter.pt, the released model; default) or ema (ema.pt)")
     parser.add_argument("--plan", required=True, help="the long-video plan json (rows with key, num_frames, fps)")
     parser.add_argument("--cases", required=True, help="prepared <work_dir>/cases directory")
     parser.add_argument(
@@ -227,7 +228,7 @@ def main() -> int:
     parser.add_argument(
         "--stage", default="auto", choices=["auto", "2", "3", "4", "5", "6", "1r"],
         help="course stage to sample: the manifest names the checkpoint family, this names the stage "
-             "(auto = the release rule: 5, 6, Stage1-R, or course stage 4)",
+             "(auto = the release rule: 5, 6, Stage1-R, or course stage 4; a stage-7 checkpoint runs as 6)",
     )
     parser.add_argument(
         "--steps", type=int, default=None,
