@@ -328,7 +328,7 @@ NUM_SAMPLES=3 SEED=0 DIT_PATH=path/to/distill_model.pt \
   bash scripts/inference/eval_student_2pt1_distilled.sh \
   pretrain_weights/Wan2.1-I2V-14B-480P \
   outputs/inference/wan21_i2v \
-  4 fp8 14B_rola 0.05 examples/i2v_input_1.jpg \
+  4 fp8 14B_rola 0.05 path/to/your_image.jpg \
   "Summer beach vacation style, a white cat wearing sunglasses sits on a surfboard. The fluffy-furred feline gazes directly at the camera with a relaxed expression. Blurred beach scenery forms the background featuring crystal-clear waters, distant green hills, and a blue sky dotted with white clouds. The cat assumes a naturally relaxed posture, as if savoring the sea breeze and warm sunlight. A close-up shot highlights the feline's intricate details and the refreshing atmosphere of the seaside."
 ```
 

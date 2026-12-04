@@ -21,7 +21,7 @@ for _old in $(compgen -e | grep '^SPARKSTREAM_' || true); do
 done
 
 MODE="${1:-20s}"
-BUNDLE="${BUNDLE:?set BUNDLE to models dir holding SolarWM-h3-33B-base/}"
+BUNDLE="${BUNDLE:?set BUNDLE to converted MiniMax-H3 Diffusers base dir}"
 MERGED="${MERGED:-}"
 CHECKPOINT="${CHECKPOINT:-}"
 PLAN="${PLAN:?set PLAN to plan.json}"

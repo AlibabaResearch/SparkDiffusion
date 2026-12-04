@@ -50,7 +50,7 @@ bash scripts/sparkstreamer/launch_av_training.sh all-a --run-root /path/to/run -
 ```
 
 - Direct `torchrun` without the launcher: export `SPARKSTREAMER_RUN_ROOT` and `SPARKSTREAMER_VALIDATION_ROOT` first; when reducing `distributed.world_size`, also pass `--set train.gradient_accumulation_steps=<global/(world/SP)/micro>`.
-- `SPARKSTREAMER_VALIDATION_ROOT` (`runtime.validation_output_dir`) must be on a node-local filesystem supporting hard links and `renameat2(RENAME_NOREPLACE)` (e.g., `/tmp/...`), not CPFS/network storage.
+- `SPARKSTREAMER_VALIDATION_ROOT` (`runtime.validation_output_dir`) must be on a node-local filesystem supporting hard links and `renameat2(RENAME_NOREPLACE)` (e.g., `/tmp/...`), not a shared/network filesystem.
 
 ## 3. Native & Unified Inference (`h3_infer.sh`)
 

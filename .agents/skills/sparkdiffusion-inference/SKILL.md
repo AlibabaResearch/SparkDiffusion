@@ -54,7 +54,7 @@ Pass the reference image as the seventh positional argument:
 bash scripts/inference/eval_student_2pt1_distilled.sh \
   pretrain_weights/Wan2.1-I2V-14B-480P-Diffusers \
   outputs/inference/wan21_i2v \
-  4 fp8 14B_rola "" examples/i2v_input_1.jpg \
+  4 fp8 14B_rola "" path/to/your_image.jpg \
   "A person walks through a forest."
 ```
 
