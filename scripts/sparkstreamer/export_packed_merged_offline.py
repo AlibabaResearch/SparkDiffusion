@@ -498,19 +498,19 @@ def write_sidecars(
         "schema": "sparkstreamer.merged-config.v1",
         "sparkstreamer_quant": "qat",
         "sparkstreamer_rola_enabled": True,
-        "rola_rank": int(rola["rank"]),
-        "topk_ratio": float(rola["topk_ratio"]),
-        "block_size": int(rola["block_size"]),
-        "dense_chunks": int(rola["dense_chunks"]),
-        "force_current_block": bool(rola["force_current_block"]),
+        "sparkstreamer_rola_rank": int(rola["rank"]),
+        "sparkstreamer_rola_topk_ratio": float(rola["topk_ratio"]),
+        "sparkstreamer_rola_block_size": int(rola["block_size"]),
+        "sparkstreamer_rola_dense_chunks": int(rola["dense_chunks"]),
+        "sparkstreamer_rola_force_current_block": bool(rola["force_current_block"]),
         "sparkstreamer_sgf_plus_split_rola": True,
         "sparkstreamer_audio_layout": str(training_profile["audio_layout"]),
     }
     (output / "config").mkdir(parents=True, exist_ok=True)
     (output / "config" / "sparkstreamer_merged_config.json").write_text(json.dumps(config, indent=2))
     print(f"[config] {output / 'config' / 'sparkstreamer_merged_config.json'}")
-    if config["rola_rank"] != 128:
-        raise ValueError(f"unexpected RoLA rank {config['rola_rank']}")
+    if config["sparkstreamer_rola_rank"] != 128:
+        raise ValueError(f"unexpected RoLA rank {config['sparkstreamer_rola_rank']}")
 
 
 def sha256(path: Path) -> str:
