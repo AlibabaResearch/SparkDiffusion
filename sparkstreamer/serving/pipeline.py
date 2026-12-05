@@ -1020,12 +1020,16 @@ class _WriterSidecar(nn.Module):
     def __init__(self, factors: list[tuple[torch.Tensor, torch.Tensor]], scale: float, *, device: torch.device):
         super().__init__()
         self.count, self.scale = len(factors), scale
+        # Frozen parameters rather than buffers: Module.to() rebinds a parameter's data in place but replaces
+        # buffer objects, and the vLLM-Omni loader moves each quantized projection (this sidecar included) to
+        # the device and back after load_weights, so block streaming would lose track of buffers.
         for index, (A, B) in enumerate(factors):
-            self.register_buffer(f"A{index}", A.detach().to(device=device, dtype=torch.bfloat16).contiguous())
-            self.register_buffer(f"B{index}", B.detach().to(device=device, dtype=torch.bfloat16).contiguous())
+            for key, value in ((f"A{index}", A), (f"B{index}", B)):
+                tensor = value.detach().to(device=device, dtype=torch.bfloat16).contiguous()
+                self.register_parameter(key, nn.Parameter(tensor, requires_grad=False))
 
     def forward(self, value: torch.Tensor) -> torch.Tensor:
-        buffers = self._buffers
+        buffers = self._parameters
         value = value.to(buffers["A0"].dtype)
         if self.count == 1:
             return F.linear(F.linear(value, buffers["A0"]), buffers["B0"]) * self.scale
@@ -1125,6 +1129,11 @@ def install_writer_correction(transformer: nn.Module, tensors: Mapping[str, torc
     for name, factors in pending.items():
         module = modules.get(name)
         weight = getattr(module, "weight", None)
+        codes = getattr(module, "weight_codes", None)
+        if isinstance(codes, torch.Tensor) and (not isinstance(weight, torch.Tensor) or weight.numel() == 0):
+            # Packed MXFP8 projections (the packed merged export) carry weight_codes [out, in] instead of a
+            # BF16 weight; the writer correction only needs the output/input sizes and the device.
+            weight = codes
         if module is None or not isinstance(weight, torch.Tensor) or hasattr(module, "sparkstreamer_writer"):
             raise ValueError(f"SparkStreamer native projection missing or already corrected: {name}")
         factors.sort(key=lambda item: {"to_q": 0, "to_k": 1, "to_v": 2, "plain": 0}[item[0]])

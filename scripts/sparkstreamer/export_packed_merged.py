@@ -177,6 +177,8 @@ def _iter_export_tensors(transformer):
     for name, param in transformer.named_parameters():
         if param.numel() == 0:
             continue  # packed projections leave an empty .weight placeholder
+        if ".sparkstreamer_writer." in name:
+            continue  # the SGF+ writer correction ships as a separate sidecar
         yield name, param
     for name, buffer in transformer.named_buffers():
         if buffer.numel() == 0:
