@@ -143,6 +143,7 @@ torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
 ```
 
 只用原生后端、plan 文件的写法、四卡节点的设置,见 [发布权重](../docs/inference.md#released-weights)。
+想在 ComfyUI 里跑同样的原生或 vLLM-Omni 推理,见 [ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer)。
 
 ### 在自己的训练结果上推理
 

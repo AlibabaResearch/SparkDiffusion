@@ -170,6 +170,8 @@ torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
 
 The native backend alone, plan files and four-GPU nodes are covered in
 [Released weights](../docs/inference.md#released-weights).
+To run the same native and vLLM-Omni inference from ComfyUI, see
+[ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer).
 
 ### Inference on your own training runs
 
