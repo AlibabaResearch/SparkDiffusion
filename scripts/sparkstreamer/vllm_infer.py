@@ -334,6 +334,13 @@ def main() -> int:
             audio_layout = merged_config.pop("sparkstreamer_audio_layout", None)
             if audio_layout:
                 os.environ.setdefault("SPARKSTREAMER_AUDIO_LAYOUT", str(audio_layout))
+            # the audio lag and window rule the checkpoint was trained with (absent in older sidecars: pipeline defaults)
+            audio_lag = merged_config.pop("sparkstreamer_audio_lag_latents", None)
+            if audio_lag is not None:
+                os.environ.setdefault("SPARKSTREAMER_AUDIO_LAG", str(int(audio_lag)))
+            audio_window = merged_config.pop("sparkstreamer_audio_window_rule", None)
+            if audio_window:
+                os.environ.setdefault("SPARKSTREAMER_AUDIO_WINDOW", str(audio_window))
             # explicit flags and environment variables win over the shipped sidecar
             model_config = {**merged_config, **model_config}
     else:
