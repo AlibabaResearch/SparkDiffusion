@@ -19,6 +19,7 @@
 ## 最新动态
 
 - **2026-12-04**:我们发布了 **SparkStreamer**:面向流式音视频生成的统一加速框架。它把 33B 的 MiniMax-H3 改造成逐块生成视频与立体声的模型(每块 4 步去噪),RoLA 稀疏注意力与 MXFP8 QAT 作为课程阶段训练进模型:在 4×H200 上生成 20 秒视频比原生 H3 快 22.0×(DiT 时间),也可在消费级 RTX 5090 上运行。基于 vLLM-Omni 部署。论文:[arXiv:2612.04263](https://arxiv.org/abs/2612.04263);权重:[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8);见 [SparkStreamer README](sparkstreamer/README_zh.md)。
+- **2026-12-05**:SparkStreamer 的 ComfyUI 节点:[ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer),已上架 [Comfy 节点商店](https://registry.comfy.org/nodes/sparkstreamer),可以在 ComfyUI-Manager 里安装。节点用发布权重调用本仓库的 SparkStreamer 推理。
 - **2026-10-09**:社区贡献者 [hiroki-abe-58](https://github.com/hiroki-abe-58) 为 SparkDiffusion 提供了 ComfyUI 支持:
   [ComfyUI-SparkDiffusion](https://github.com/hiroki-abe-58/ComfyUI-SparkDiffusion)。
 - **2026-09-25**:我们在 Hugging Face 上发布了 SparkDiffusion 模型权重:
@@ -191,6 +192,13 @@ bash scripts/inference/eval_student_2pt1_distilled.sh \
   官方推理入口，提供 T2V/I2V 节点和示例工作流。已在 RTX 5090 上测试 WSL2
   后端和实验性的 Windows 原生兼容后端。安装说明、已验证的模型与后端组合及
   使用限制请参阅该仓库。
+- [ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer)：
+  SparkStreamer 的 ComfyUI 节点。输入首帧图、文字描述和相机轨迹（预设运镜、两种运镜
+  叠加或自己的轨迹文件），节点用发布权重调用本仓库的 SparkStreamer 推理（原生或
+  vLLM-Omni），输出逐帧画面、立体声和 `.av.mp4`。对机器的要求和
+  [SparkStreamer README](sparkstreamer/README_zh.md) 里的推理命令相同，需要多卡；
+  已在 8 张 A100 80 GB 上测过。可以在 ComfyUI-Manager 里安装（节点商店：
+  [sparkstreamer](https://registry.comfy.org/nodes/sparkstreamer)），也可以 `git clone` 到 `ComfyUI/custom_nodes`。
 
 ## 数据与权重
 

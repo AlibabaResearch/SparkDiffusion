@@ -10,6 +10,8 @@
 
 ## 最新动态
 
+- **2026-12-05**:SparkStreamer 的 ComfyUI 节点:[ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer),
+  已上架 [Comfy 节点商店](https://registry.comfy.org/nodes/sparkstreamer),可以在 ComfyUI-Manager 里安装。节点用发布权重跑下面的推理。
 - **2026-12-04**:SparkStreamer 作为 SparkDiffusion 的一部分发布,包含七阶段 AV 课程的训练代码和
   vLLM-Omni 部署插件。论文:[arXiv:2612.04263](https://arxiv.org/abs/2612.04263);权重:
   [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
@@ -143,6 +145,7 @@ torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
 ```
 
 只用原生后端、plan 文件的写法、四卡节点的设置,见 [发布权重](../docs/inference.md#released-weights)。
+想在 ComfyUI 里跑同样的原生或 vLLM-Omni 推理,见 [ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer)。
 
 ### 在自己的训练结果上推理
 

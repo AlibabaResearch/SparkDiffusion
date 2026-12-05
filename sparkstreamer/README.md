@@ -10,6 +10,10 @@
 
 ## News
 
+- **2026-12-05**: ComfyUI nodes for SparkStreamer:
+  [ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer), also on the
+  [Comfy Registry](https://registry.comfy.org/nodes/sparkstreamer) for ComfyUI-Manager. They run the
+  inference below with the released weights.
 - **2026-12-04**: SparkStreamer is released as part of SparkDiffusion: training
   code for the seven-stage AV curriculum and the vLLM-Omni serving plugin.
   Paper: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263); weights:
@@ -170,6 +174,8 @@ torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
 
 The native backend alone, plan files and four-GPU nodes are covered in
 [Released weights](../docs/inference.md#released-weights).
+To run the same native and vLLM-Omni inference from ComfyUI, see
+[ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer).
 
 ### Inference on your own training runs
 
