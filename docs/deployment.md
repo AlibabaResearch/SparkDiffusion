@@ -152,7 +152,7 @@ latent and cameras.
   `convert_h3_training_weights.py`, or a models directory that holds it as
   `SolarWM-h3-33B-base/`.
 - `--silence`: the silence latents of the training data
-  (`h3_silence_153_158_170.safetensors`; `support/` of the released weights).
+  (`h3_silence_153_158_170.safetensors`, at the root of the released weights).
   Without it the pipeline encodes silence with the base's audio VAE.
 - `--checkpoint` (an adapter checkpoint directory: the released
   `SparkStreamer-H3-33B-158F-4Step-FP8/` or a `checkpoint_model_<step>` of your own run) **or** `--merged` (a pre-merged deployment transformer

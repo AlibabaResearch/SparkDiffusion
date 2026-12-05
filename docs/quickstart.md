@@ -9,7 +9,7 @@ For inference without a training run of your own,
 [Released weights](inference.md#released-weights) downloads the released
 stage-7 model,
 [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
-(gated, MiniMax H3 Community License); the MiniMax-H3 base bundle is
+(MiniMax H3 Community License); the MiniMax-H3 base bundle is
 converted locally (step 2), and preencoded data is prepared from
 [SolarWM-Data](datasets.md) or your own clips.
 
