@@ -19,7 +19,7 @@
 ## News
 
 - **2026-12-04**: We released **SparkStreamer**, a unified acceleration framework for streaming audio-visual generation. It turns the 33B MiniMax-H3 into a chunk-by-chunk generator of video with stereo sound (4 denoising steps per chunk), with RoLA sparse attention and MXFP8 QAT trained in as curriculum stages: a 20 s rollout generates 22.0× faster than native H3 on 4×H200 (DiT time), and the model also runs on consumer RTX 5090 GPUs. Served on vLLM-Omni. Paper: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263); weights: [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8); see the [SparkStreamer README](sparkstreamer/README.md).
-- **2026-12-05**: ComfyUI nodes for SparkStreamer: [ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer). They run this repository's SparkStreamer inference with the released weights.
+- **2026-12-05**: ComfyUI nodes for SparkStreamer: [ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer), also on the [Comfy Registry](https://registry.comfy.org/nodes/sparkstreamer) for ComfyUI-Manager. They run this repository's SparkStreamer inference with the released weights.
 - **2026-10-09**: Community contributor [hiroki-abe-58](https://github.com/hiroki-abe-58) has added ComfyUI support for SparkDiffusion: [ComfyUI-SparkDiffusion](https://github.com/hiroki-abe-58/ComfyUI-SparkDiffusion).
 - **2026-09-25**: We released the SparkDiffusion model weights on Hugging Face: [alibabagroup/sparkdiffusion](https://huggingface.co/collections/alibabagroup/sparkdiffusion).
 
