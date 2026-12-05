@@ -51,15 +51,12 @@ See the [SparkStreamer README](sparkstreamer/README.md).
   <video src="https://github.com/user-attachments/assets/c7f78418-50ac-4924-9251-ef070c406ecc" width="70%" controls></video>
 </div>
 
-### Resources
+### Papers
 
-- 📖 **Blog**: [sparkdiffusion.github.io](https://sparkdiffusion.github.io/)
-- 🤗 **Model weights**: [huggingface.co/collections/alibabagroup/sparkdiffusion](https://huggingface.co/collections/alibabagroup/sparkdiffusion)
-- 📄 **Papers**:
-  - SparkDiffusion: [arXiv:2609.23153](https://arxiv.org/abs/2609.23153)
-  - RoLa (sparse low-rank attention): [arXiv:2609.06712](https://arxiv.org/abs/2609.06712)
-  - CrossDistill (few-step distillation): [arXiv:2609.14725](https://arxiv.org/pdf/2609.14725v1)
-  - SparkStreamer (streaming audio-visual generation): [arXiv:2612.04263](https://arxiv.org/abs/2612.04263)
+- SparkDiffusion: [arXiv:2609.23153](https://arxiv.org/abs/2609.23153)
+- RoLa (sparse low-rank attention): [arXiv:2609.06712](https://arxiv.org/abs/2609.06712)
+- CrossDistill (few-step distillation): [arXiv:2609.14725](https://arxiv.org/pdf/2609.14725v1)
+- SparkStreamer (streaming audio-visual generation): [arXiv:2612.04263](https://arxiv.org/abs/2612.04263)
 
 ## Model Weights
 
@@ -74,6 +71,16 @@ All released checkpoints are available in the
 | SparkWan2.1-T2V-14B-720P-0.95Sparsity-3Step | [Huggingface Model](https://huggingface.co/alibabagroup/SparkWan2.1-T2V-14B-720P-0.95Sparsity-3Step) | 720P | 0.95 | 3 |
 | SparkWan2.1-I2V-14B-720P-0.97Sparsity | [Huggingface Model](https://huggingface.co/alibabagroup/SparkWan2.1-I2V-14B-720P-0.97Sparsity) | 720P | 0.97 | 4 |
 | SparkWan2.2-T2V-14B-480P-0.95Sparsity | [Huggingface Model](https://huggingface.co/alibabagroup/SparkWan2.2-T2V-14B-480P-0.95Sparsity) | 480P | 0.95 | 4 |
+| SparkStreamer-H3-33B-158F-4Step-FP8 | [Huggingface Model](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8) | 768P | 0.90 | 4 |
+
+SparkStreamer-H3-33B-158F-4Step-FP8 generates 1344x768 video with stereo sound.
+Its sparsity applies from the third chunk on; the first two chunks keep dense
+attention. It is a set of LoRA / RoLA adapters for the MiniMax-H3 base, which is
+not included: obtain the base from its publisher and convert it (see
+[Model Weights](sparkstreamer/README.md#model-weights) in the SparkStreamer
+README). The adapters and the base are under the MiniMax H3 Community License,
+which is not Apache-2.0 and includes usage restrictions; review its terms before
+use.
 
 ## Highlights
 
@@ -126,9 +133,13 @@ included in the repository.
 - A CUDA-compatible PyTorch installation
 - Triton, `flash-attn`, and the packages listed in `requirements.txt`
 
-Install the Python dependencies after installing the CUDA-matched PyTorch:
+Clone the repository, install a CUDA-matched PyTorch and a compatible
+`flash-attn` build, then install the remaining dependencies:
 
 ```bash
+git clone git@github.com:AlibabaResearch/SparkDiffusion.git
+cd SparkDiffusion
+# install a CUDA-matched PyTorch and flash-attn here
 pip install -r requirements.txt
 source scripts/env.sh
 ```
@@ -148,7 +159,8 @@ source scripts/env.sh
 
 ## Quick Start
 
-The inference examples below use Wan 2.1 T2V at 480p. You need:
+The inference example below uses Wan 2.1 T2V at 480p. After the
+[installation](#requirements) above, you need:
 
 - A native Wan 2.1 T2V model repository containing the VAE, T5 encoder,
   tokenizer, and base DiT assets.
@@ -157,16 +169,6 @@ The inference examples below use Wan 2.1 T2V at 480p. You need:
   such as `SparkWan2.1-T2V-14B-480P-0.90Sparsity`.
 - A CUDA-capable GPU. Use `fp8` on GPUs with FP8 Tensor Core support; use
   `bf16` otherwise.
-
-Clone the repository and install a CUDA-matched PyTorch and a compatible
-`flash-attn` build before installing the remaining dependencies:
-
-```bash
-git clone git@github.com:AlibabaResearch/SparkDiffusion.git
-cd SparkDiffusion
-pip install -r requirements.txt
-source scripts/env.sh
-```
 
 Place the native Wan assets under `pretrain_weights/`, for example:
 
@@ -193,11 +195,10 @@ bash scripts/inference/eval_student_2pt1_distilled.sh \
   "A cat playing in the garden under the sun."
 ```
 
-The first sample is labeled `warmup` and may include compilation or kernel
-autotuning. Later samples are labeled `after warmup` and are the appropriate
-ones for steady-state latency comparisons. Generated videos are saved under
-`outputs/inference/quickstart`; with `NUM_SAMPLES=3`, each sample is saved
-separately with a `_sample_<index>_seed_<seed>` suffix.
+Generated videos are saved under `outputs/inference/quickstart`. For
+steady-state latency, use the samples labeled `after warmup`;
+[Inference](#inference) explains the warmup sample, the seeds and the file
+names.
 
 ## Community Integrations
 
@@ -338,7 +339,11 @@ entrypoint or pass the prompt as the final positional argument to a shell
 wrapper. `PROMPT_FILE` is not used by the public inference path. The first
 positional argument is the native asset root for the VAE, text encoder,
 tokenizer, and optional CLIP encoder; set `DIT_PATH` to the distilled student
-checkpoint, and set `CKPT_LOW` for the Wan 2.2 low-noise student.
+checkpoint, and set `CKPT_LOW` for the Wan 2.2 low-noise student. `DIT_PATH`
+takes the same checkpoint formats as
+[`PRETRAINED_CKPT`](#pretrained-checkpoint-pretrained_ckpt); the wrappers
+convert a DCP training checkpoint once on first use and cache the result.
+`CKPT_LOW` takes a `.pth` / `.pt` file or safetensors.
 
 Set `NUM_SAMPLES=3` (Python: `--num_samples 3`) to generate three videos
 sequentially in one process, reusing the loaded models with batch size 1.
@@ -405,22 +410,7 @@ backward-compatible training kernel selected by the explicitly configured
 `SLA_SRC` environment variable. Standard dense and fused RoLa inference use the
 repository's inference operators and do not require `SLA_SRC`.
 
-## Checkpoints
-
-Training checkpoints may use the repository's distributed checkpoint format.
-Inference loading supports the checkpoint layouts handled by
-`sparkdiffusion.utils.model_utils.load_checkpoint_auto` and the inference
-wrappers: native Wan repository directories, native safetensors, supported
-`.pth` / `.pt` checkpoints, and DCP directories. Checkpoint conversion is not
-required for standard launcher usage.
-
 ## SparkStreamer: Streaming Audio-Visual Generation
-
-SparkStreamer generates long audio-video clips **chunk by chunk**: every chunk
-attends to the history and itself, never to a later chunk, so generation and VAE
-decode stream while the request runs. The backbone is MiniMax-H3 (33B); the
-student is a set of LoRA / RoLA adapters trained through a seven-stage AV
-curriculum and served as a vLLM-Omni plugin on several GPUs (the one-GPU route needs a packed merged transformer, which this release does not include).
 
 SparkStreamer has its own environments, separate from the Wan environment above.
 Installation, quick start, the AV curriculum, deployment profiles and model
@@ -428,10 +418,6 @@ weights are in the **[SparkStreamer README](sparkstreamer/README.md)**
 ([简体中文](sparkstreamer/README_zh.md)). Detailed guides:
 [Training](docs/training.md), [Inference](docs/inference.md),
 [Deployment](docs/deployment.md).
-
-The MiniMax-H3 base model is not distributed here and is subject to its own
-license, which is not Apache-2.0 and includes usage restrictions. Obtain it from
-its publisher and review its terms before use.
 
 ## License Agreement
 

@@ -49,15 +49,12 @@
   <video src="https://github.com/user-attachments/assets/c7f78418-50ac-4924-9251-ef070c406ecc" width="70%" controls></video>
 </div>
 
-### 相关资源
+### 论文
 
-- 📖 **博客**: [sparkdiffusion.github.io](https://sparkdiffusion.github.io/)
-- 🤗 **模型权重**: [huggingface.co/collections/alibabagroup/sparkdiffusion](https://huggingface.co/collections/alibabagroup/sparkdiffusion)
-- 📄 **论文**:
-  - SparkDiffusion: [arXiv:2609.23153](https://arxiv.org/abs/2609.23153)
-  - RoLa（稀疏低秩注意力）: [arXiv:2609.06712](https://arxiv.org/abs/2609.06712)
-  - CrossDistill（少步蒸馏）: [arXiv:2609.14725](https://arxiv.org/pdf/2609.14725v1)
-  - SparkStreamer（流式音视频生成）: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263)
+- SparkDiffusion: [arXiv:2609.23153](https://arxiv.org/abs/2609.23153)
+- RoLa（稀疏低秩注意力）: [arXiv:2609.06712](https://arxiv.org/abs/2609.06712)
+- CrossDistill（少步蒸馏）: [arXiv:2609.14725](https://arxiv.org/pdf/2609.14725v1)
+- SparkStreamer（流式音视频生成）: [arXiv:2612.04263](https://arxiv.org/abs/2612.04263)
 
 ## 模型权重
 
@@ -72,6 +69,12 @@
 | SparkWan2.1-T2V-14B-720P-0.95Sparsity-3Step | [Huggingface Model](https://huggingface.co/alibabagroup/SparkWan2.1-T2V-14B-720P-0.95Sparsity-3Step) | 720P | 0.95 | 3 |
 | SparkWan2.1-I2V-14B-720P-0.97Sparsity | [Huggingface Model](https://huggingface.co/alibabagroup/SparkWan2.1-I2V-14B-720P-0.97Sparsity) | 720P | 0.97 | 4 |
 | SparkWan2.2-T2V-14B-480P-0.95Sparsity | [Huggingface Model](https://huggingface.co/alibabagroup/SparkWan2.2-T2V-14B-480P-0.95Sparsity) | 480P | 0.95 | 4 |
+| SparkStreamer-H3-33B-158F-4Step-FP8 | [Huggingface Model](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8) | 768P | 0.90 | 4 |
+
+SparkStreamer-H3-33B-158F-4Step-FP8 生成带立体声的 1344x768 视频。表中的稀疏度用于第三块及以后,前两块
+保持稠密注意力。它是一组 LoRA / RoLA 适配器,不含 MiniMax-H3 底座,底座要从发布方获取并自己转换(见
+SparkStreamer README 的[模型权重](sparkstreamer/README_zh.md#模型权重))。适配器和底座都受 MiniMax H3
+Community License 约束,不是 Apache-2.0,带有使用限制,使用前请先查阅条款。
 
 ## 核心特性
 
@@ -83,7 +86,8 @@
   套推理封装脚本对比。
 - **可插拔稀疏注意力注册表**:自定义注意力变体无需改动核心训练/蒸馏/推理代码即可接入。
 - **SparkStreamer 流式音视频生成**:块因果音视频生成,RoLA 稀疏注意力、4 步蒸馏、推理端精确回放的
-  MXFP8 QAT,以及支持单卡和多卡的 vLLM-Omni 部署路径([SparkStreamer README](sparkstreamer/README_zh.md))。
+  MXFP8 QAT,以及多卡的 vLLM-Omni 部署路径(单卡要用打包合并的 transformer,本次未发布)
+  ([SparkStreamer README](sparkstreamer/README_zh.md))。
 
 ## 仓库结构
 
@@ -115,9 +119,12 @@
 - 与 CUDA 匹配的 PyTorch 安装
 - Triton、`flash-attn`,以及 `requirements.txt` 中列出的依赖包
 
-在安装好与 CUDA 匹配的 PyTorch 之后,再安装 Python 依赖:
+先克隆仓库,安装与 CUDA 匹配的 PyTorch 和兼容的 `flash-attn`,再安装其余依赖:
 
 ```bash
+git clone git@github.com:AlibabaResearch/SparkDiffusion.git
+cd SparkDiffusion
+# 在这里装好与 CUDA 匹配的 PyTorch 和 flash-attn
 pip install -r requirements.txt
 source scripts/env.sh
 ```
@@ -137,7 +144,7 @@ source scripts/env.sh
 
 ## 快速开始
 
-下面的推理示例使用 Wan 2.1 T2V 480p。运行前需要准备:
+下面的推理示例使用 Wan 2.1 T2V 480p。按上面的[环境要求](#环境要求)装好环境后,还需要准备:
 
 - 一个原生 Wan 2.1 T2V 模型仓库,其中包含 VAE、T5 编码器、tokenizer
   和基础 DiT 权重。
@@ -146,15 +153,6 @@ source scripts/env.sh
   `SparkWan2.1-T2V-14B-480P-0.90Sparsity`。
 - 支持 CUDA 的 GPU。支持 FP8 Tensor Core 的 GPU 使用 `fp8`,否则使用
   `bf16`。
-
-先克隆仓库,安装与 CUDA 匹配的 PyTorch 和兼容的 `flash-attn`,再安装其余依赖:
-
-```bash
-git clone git@github.com:AlibabaResearch/SparkDiffusion.git
-cd SparkDiffusion
-pip install -r requirements.txt
-source scripts/env.sh
-```
 
 将原生 Wan 资产放在 `pretrain_weights/` 下,例如:
 
@@ -180,10 +178,8 @@ bash scripts/inference/eval_student_2pt1_distilled.sh \
   "A cat playing in the garden under the sun."
 ```
 
-首个样本标记为 `warmup`,可能包含编译或 kernel autotuning 时间。后续样本
-标记为 `after warmup`,适合用于稳态延迟比较。生成的视频保存在
-`outputs/inference/quickstart` 下;当 `NUM_SAMPLES=3` 时,每个样本会单独保存,
-文件名带有 `_sample_<index>_seed_<seed>` 后缀。
+生成的视频保存在 `outputs/inference/quickstart` 下。看稳态耗时请用标记为 `after warmup` 的样本;
+warmup 样本、seed 和文件名的规则见[单样例推理](#单样例推理)。
 
 ## 社区集成
 
@@ -307,7 +303,9 @@ VAE、文本编码器和 tokenizer 默认按原生 `WAN_REPO` 布局拼接,但�
 作为最后一个位置参数传给 shell 封装脚本。公开推理路径不使用 `PROMPT_FILE`。第一个
 位置参数是提供 VAE、文本编码器、tokenizer 和可选 CLIP 编码器的原生资产根目录；
 使用 `DIT_PATH` 指向蒸馏后的 student checkpoint，Wan 2.2 的低噪声 student 则由
-`CKPT_LOW` 指定。
+`CKPT_LOW` 指定。`DIT_PATH` 支持的 checkpoint 格式与
+[`PRETRAINED_CKPT`](#预训练权重pretrained_ckpt) 相同，训练写出的 DCP checkpoint 会在第一次使用时自动转换并缓存；
+`CKPT_LOW` 支持 `.pth` / `.pt` 文件或 safetensors。
 
 设置 `NUM_SAMPLES=3`（Python 参数：`--num_samples 3`），即可在同一进程内连续生成
 3 个视频，复用已加载的模型，每次 batch size 为 1。默认值为 1，必须为正整数。
@@ -386,25 +384,11 @@ CKPT_LOW=path/to/distill_low_noise_model.pt \
 相关源文件在改编属实现特定之处带有本地致谢注释。在重新分发衍生产物之前,请查阅
 `LICENSE.txt` 中的仓库许可证以及上游项目的许可证。
 
-## Checkpoint
-
-训练 checkpoint 可能使用仓库的分布式 checkpoint 格式。推理加载支持
-`sparkdiffusion.utils.model_utils.load_checkpoint_auto` 和推理封装脚本所处理的
-checkpoint 布局,包括原生 Wan 仓库目录、原生 safetensors 以及受支持的 PTH/DCP
-输入。Checkpoint 转换细节有意保留在相应脚本中,标准启动脚本的使用无需关心。
-
 ## SparkStreamer:流式音视频生成
-
-SparkStreamer **逐块**生成长音视频:每个块只关注历史和自身,不会看到之后的块,因此生成和
-VAE 解码可以在请求进行中流式完成。底座是 MiniMax-H3(33B),学生模型是一组经七阶段 AV 课程
-训练的 LoRA / RoLA 适配器,以 vLLM-Omni 插件形式在多卡上部署(单张 32 GiB 显卡要用打包合并的 transformer,本次未发布)。
 
 SparkStreamer 使用独立的环境,与上文 Wan 环境分开。安装、快速开始、AV 课程、部署配置和模型权重见
 **[SparkStreamer README](sparkstreamer/README_zh.md)**([English](sparkstreamer/README.md))。
 详细文档:[训练](docs/training.md)、[推理](docs/inference.md)、[部署](docs/deployment.md)。
-
-MiniMax-H3 底座模型不随本仓库分发,并受其自身许可证约束(非 Apache-2.0,带有使用限制)。
-请从发布方获取并在使用前查阅其条款。
 
 ## 许可证
 

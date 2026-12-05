@@ -26,7 +26,7 @@ VAE 解码可以在请求进行中流式完成。一次会话以文本、首帧�
 - **训练**:七阶段 AV 课程,把双向多步底座训练成带 RoLA 稀疏注意力和 MXFP8 量化感知训练的
   4 步块因果学生模型。
 - **部署**:vLLM-Omni 插件,支持流式解码、KV 卸载、块稀疏 RoLA 算子和打包 MXFP8 GEMM,
-  可在多卡上运行(单卡要用打包合并的 transformer,本次未发布)。
+  可在多卡上运行。
 
 ```
 文本 + 首帧 + 相机轨迹
@@ -60,8 +60,8 @@ VAE 解码可以在请求进行中流式完成。一次会话以文本、首帧�
 
 发布的模型是**阶段 7** 的 checkpoint(`causal-few-rola-d2-dmd-cd-sgfplus-extrap`,第 600 步:块因果
 音视频、RoLA 稀疏注意力、SGF+ 四步采样、MXFP8 QAT),发布在
-[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
-(MiniMax H3 社区许可协议)。所有文件都在仓库根目录,下载目录就是 checkpoint 目录:
+[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)。
+所有文件都在仓库根目录,下载目录就是 checkpoint 目录:
 
 - `adapter.pt`(**live 权重,即发布模型**)、`ema.pt`(EMA,供对比)、`checkpoint-manifest.json` 和
   `COMPLETE.json`,以及模型卡、许可证和来源记录。只用于推理,不含续训所需的优化器状态;
@@ -161,33 +161,19 @@ bash scripts/sparkstreamer/h3_infer.sh STAGE=7 RUN_ROOT=/path/to/run DRY_RUN=1
 `BACKEND=vllm` 在 vLLM-Omni 上运行阶段 5-7。`FRAMES=source` 配合 `TEST_PLAN` / `TEST_SET_ROOT`
 生成原始长度的长视频。完整开关见 [推理文档](../docs/inference.md)。
 
-### 部署
-
-部署入口在单卡或多卡上运行一组预编码好的样例。使用打包合并的 transformer(本次未发布,见
-[部署文档](../docs/deployment.md))时,例如四卡:
-
-```bash
-SPARKSTREAMER_ALLOW_TP=1 SPARKSTREAMER_VIDEO_VAE_DTYPE=float16 \
-SPARKSTREAMER_VAE_TILING=1 SPARKSTREAMER_VAE_TILES=1 \
-torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
-  --bundle /path/to/models --merged /path/to/merged-mxfp8 \
-  --plan plan.json --cases /path/to/cases \
-  --frames 158 --tp 4 --sp 1 --opt on --output-dir /path/to/out
-```
-
-其他硬件配置见 [推理部署](#推理部署)。
-
 ## 训练:AV 课程
 
-| 阶段 | 名称 | 训练内容 | 起点 |
-| --- | --- | --- | --- |
-| 1 | `stage0p5-av` | 双向多步 flow matching | MiniMax-H3 底座 |
-| 2 | `causal-multi-dense-fm` | teacher forcing 的块因果 flow matching,稠密注意力 | 阶段 1(EMA) |
-| 3 | `causal-multi-rola-d2-fm` | 同上,使用 RoLA 稀疏注意力 | 阶段 2 |
-| 4 | `causal-few-rola-d2-cd` | 因果一致性蒸馏到 4 步采样器 | 阶段 3 |
-| 5 | `causal-few-rola-d2-dmd-cd` | SGF + 音视频联合 DMD,MXFP8 QAT | 阶段 4 |
-| 6 | `causal-few-rola-d2-dmd-cd-sgfplus` | SGF+(writer / denoiser 分角色 LoRA),QAT | 阶段 5 |
-| 7 | `causal-few-rola-d2-dmd-cd-sgfplus-extrap` | 阶段 6 加混合长度 rollout,最长 145 个 latent(发布模型) | 阶段 6 |
+| 阶段 | 启动名 | 训练内容 | 起点 | 卡数 / SP | 步数 | 全局 batch |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 1 | `stage0p5-av` | 双向多步 flow matching | MiniMax-H3 底座 | 24 / 2 | 400 | 48 |
+| 2 | `causal-multi-dense-fm` | teacher forcing 的块因果 flow matching,稠密注意力 | 阶段 1(EMA) | 32 / 2 | 618 | 96 |
+| 3 | `causal-multi-rola-d2-fm` | 同上,使用 RoLA 稀疏注意力 | 阶段 2 | 32 / 2 | 412 | 96 |
+| 4 | `causal-few-rola-d2-cd` | 因果一致性蒸馏到 4 步采样器 | 阶段 3 | 32 / 2 | 412 | 96 |
+| 5 | `causal-few-rola-d2-dmd-cd` | SGF + 音视频联合 DMD,MXFP8 QAT | 阶段 4 | 32 / 4 | 1036 | 48 |
+| 6 | `causal-few-rola-d2-dmd-cd-sgfplus` | SGF+(writer / denoiser 分角色 LoRA),QAT | 阶段 5 | 32 / 4 | 1036 | 48 |
+| 7 | `causal-few-rola-d2-dmd-cd-sgfplus-extrap` | 阶段 6 加混合长度 rollout,最长 145 个 latent(发布模型) | 阶段 6 | 32 / 4 | 600 | 48 |
+
+每个阶段一份训练配置,即 `sparkstreamer/configs/<启动名>.yaml`;这些配置就是发布模型的训练配方。
 
 启动脚本按顺序训练阶段 2-7,每个阶段从上一阶段的最终 checkpoint 开始:
 
@@ -203,19 +189,6 @@ bash scripts/sparkstreamer/launch_av_training.sh causal-few-rola-d2-cd --run-roo
 `--nodes N [--gpus-per-node 8|4]` 支持任何能整除该阶段全局 batch 的卡数,见
 [自定义 GPU 数量](../docs/training.md#custom-gpu-counts)。
 
-`sparkstreamer/configs/` 下的训练配置,每个阶段一份(即发布模型的训练配方):
-
-| 阶段 | 启动名 | 配置 | 卡数 / SP | 步数 | 全局 batch |
-| --- | --- | --- | ---: | ---: | ---: |
-| 1 | `stage0p5-av` | `sparkstreamer/configs/stage0p5-av.yaml` | 24 / 2 | 400 | 48 |
-| 2 | `causal-multi-dense-fm` | `sparkstreamer/configs/causal-multi-dense-fm.yaml` | 32 / 2 | 618 | 96 |
-| 3 | `causal-multi-rola-d2-fm` | `sparkstreamer/configs/causal-multi-rola-d2-fm.yaml` | 32 / 2 | 412 | 96 |
-| 4 | `causal-few-rola-d2-cd` | `sparkstreamer/configs/causal-few-rola-d2-cd.yaml` | 32 / 2 | 412 | 96 |
-| 5 | `causal-few-rola-d2-dmd-cd` | `sparkstreamer/configs/causal-few-rola-d2-dmd-cd.yaml` | 32 / 4 | 1036 | 48 |
-| 6 | `causal-few-rola-d2-dmd-cd-sgfplus` | `sparkstreamer/configs/causal-few-rola-d2-dmd-cd-sgfplus.yaml` | 32 / 4 | 1036 | 48 |
-| 7 | `causal-few-rola-d2-dmd-cd-sgfplus-extrap` | `sparkstreamer/configs/causal-few-rola-d2-dmd-cd-sgfplus-extrap.yaml` | 32 / 4 | 600 | 48 |
-
-
 训练前先把数据预编码成 latent(`sparkstreamer preencode`)。各方法、数据准备、阶段交接、续训、
 EMA 与显存选项见 [训练文档](../docs/training.md);[快速上手](../docs/quickstart.md) 从安装
 讲到检查训练计划和第一次推理。
@@ -229,10 +202,24 @@ H100 / H200 走 FP8 路径),以及是否开启快速路径(缓存条件 K/V、�
 
 | 配置 | 硬件与长度 | 路径 |
 | --- | --- | --- |
-| A | 1 张 RTX 5090(32 GiB),158 帧 | 单卡:权重和 KV 从主机流式加载(要用打包合并的 transformer,本次未发布) |
+| A | 1 张 RTX 5090(32 GiB),158 帧 | 单卡:权重和 KV 从主机流式加载 |
 | B | 4 张 RTX 5090,158 帧 | 张量并行、分块并行 VAE 解码、快速路径 |
 | C | 4 张 RTX 5090,481 帧(20 秒) | 在配置 B 基础上使用两阶段 VAE 解码 |
 | D | 4 张 H100 / H200,481 或 719 帧 | 张量并行、SM90 TMA 稀疏算子、FP8 GEMM |
+
+配置 A 要加载打包合并的 transformer,本次没有发布。用发布权重时,请用
+[用发布权重推理](#用发布权重推理)里的多卡命令。
+
+部署入口在单卡或多卡上运行一组预编码好的样例,也可以用 `--merged` 加载打包合并的 transformer,例如四卡:
+
+```bash
+SPARKSTREAMER_ALLOW_TP=1 SPARKSTREAMER_VIDEO_VAE_DTYPE=float16 \
+SPARKSTREAMER_VAE_TILING=1 SPARKSTREAMER_VAE_TILES=1 \
+torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
+  --bundle /path/to/models --merged /path/to/merged-mxfp8 \
+  --plan plan.json --cases /path/to/cases \
+  --frames 158 --tp 4 --sp 1 --opt on --output-dir /path/to/out
+```
 
 各配置的具体开关、QAT 回放、计时口径与排错见 [部署文档](../docs/deployment.md)。
 
