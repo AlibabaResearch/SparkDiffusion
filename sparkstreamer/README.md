@@ -32,9 +32,8 @@ text prompt, a first frame and a camera trajectory.
 - **Training**: a seven-stage AV curriculum that turns the bidirectional
   multi-step base into a 4-step chunk-causal student with RoLA sparse
   attention and MXFP8 quantization-aware training.
-- **Serving**: a vLLM-Omni plugin with streaming decode, KV offload,
-  block-sparse RoLA kernels and packed MXFP8 GEMMs, on several GPUs (one GPU
-  needs a packed merged transformer, not in this release).
+- **Serving**: a vLLM-Omni plugin for several GPUs, with streaming decode,
+  KV offload, block-sparse RoLA kernels and packed MXFP8 GEMMs.
 
 ```
 text + first frame + camera trajectory
@@ -74,9 +73,9 @@ If the player does not load, [download the demo](../assets/sparkstreamer-demo.mp
 The released model is the **stage 7** checkpoint
 (`causal-few-rola-d2-dmd-cd-sgfplus-extrap`, step 600: chunk-causal AV, RoLA
 sparse attention, SGF+ four-step sampler, MXFP8 QAT), published as
-[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)
-under the MiniMax H3 Community License. All files sit at the repository root,
-so the download directory is the checkpoint directory:
+[alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8).
+All files sit at the repository root, so the download directory is the
+checkpoint directory:
 
 - `adapter.pt` (**live weights, the released model**), `ema.pt` (EMA, for
   comparison), `checkpoint-manifest.json` and `COMPLETE.json`, with the model
@@ -194,35 +193,20 @@ codebase for any stage; `BACKEND=vllm` runs stages 5-7 on vLLM-Omni.
 `FRAMES=source` with `TEST_PLAN` / `TEST_SET_ROOT` generates source-length long
 videos. The full list of switches is in [Inference](../docs/inference.md).
 
-### Serving
-
-The serving entry runs a plan of pre-encoded cases on one or several GPUs. With
-a packed merged transformer (not part of this release; see
-[Deployment](../docs/deployment.md)), for example on four GPUs:
-
-```bash
-SPARKSTREAMER_ALLOW_TP=1 SPARKSTREAMER_VIDEO_VAE_DTYPE=float16 \
-SPARKSTREAMER_VAE_TILING=1 SPARKSTREAMER_VAE_TILES=1 \
-torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
-  --bundle /path/to/models --merged /path/to/merged-mxfp8 \
-  --plan plan.json --cases /path/to/cases \
-  --frames 158 --tp 4 --sp 1 --opt on --output-dir /path/to/out
-```
-
-See [Serving and Deployment](#serving-and-deployment) for the other hardware
-profiles.
-
 ## Training: the AV Curriculum
 
-| Stage | Name | Trains | Starts from |
-| --- | --- | --- | --- |
-| 1 | `stage0p5-av` | Bidirectional multi-step flow matching | MiniMax-H3 base |
-| 2 | `causal-multi-dense-fm` | Teacher-forced chunk-causal flow matching, dense attention | Stage 1 (EMA) |
-| 3 | `causal-multi-rola-d2-fm` | The same with RoLA sparse attention | Stage 2 |
-| 4 | `causal-few-rola-d2-cd` | Causal consistency distillation to a 4-step sampler | Stage 3 |
-| 5 | `causal-few-rola-d2-dmd-cd` | SGF with joint audio-video DMD, MXFP8 QAT | Stage 4 |
-| 6 | `causal-few-rola-d2-dmd-cd-sgfplus` | SGF+ (role-specific writer / denoiser LoRA), QAT | Stage 5 |
-| 7 | `causal-few-rola-d2-dmd-cd-sgfplus-extrap` | Stage 6 with mixed-length rollouts up to 145 latents (the released model) | Stage 6 |
+| Stage | Launcher key | Trains | Starts from | GPUs / SP | Steps | Global batch |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| 1 | `stage0p5-av` | Bidirectional multi-step flow matching | MiniMax-H3 base | 24 / 2 | 400 | 48 |
+| 2 | `causal-multi-dense-fm` | Teacher-forced chunk-causal flow matching, dense attention | Stage 1 (EMA) | 32 / 2 | 618 | 96 |
+| 3 | `causal-multi-rola-d2-fm` | The same with RoLA sparse attention | Stage 2 | 32 / 2 | 412 | 96 |
+| 4 | `causal-few-rola-d2-cd` | Causal consistency distillation to a 4-step sampler | Stage 3 | 32 / 2 | 412 | 96 |
+| 5 | `causal-few-rola-d2-dmd-cd` | SGF with joint audio-video DMD, MXFP8 QAT | Stage 4 | 32 / 4 | 1036 | 48 |
+| 6 | `causal-few-rola-d2-dmd-cd-sgfplus` | SGF+ (role-specific writer / denoiser LoRA), QAT | Stage 5 | 32 / 4 | 1036 | 48 |
+| 7 | `causal-few-rola-d2-dmd-cd-sgfplus-extrap` | Stage 6 with mixed-length rollouts up to 145 latents (the released model) | Stage 6 | 32 / 4 | 600 | 48 |
+
+Each stage has one training config, `sparkstreamer/configs/<launcher key>.yaml`;
+together they are the released model's recipe.
 
 The launcher runs stages 2-7 in order, each starting from the previous stage's
 final checkpoint:
@@ -238,18 +222,6 @@ bash scripts/sparkstreamer/launch_av_training.sh causal-few-rola-d2-cd --run-roo
 
 `--nodes N [--gpus-per-node 8|4]` accepts any GPU count that divides the
 stage's global batch; see [Custom GPU counts](../docs/training.md#custom-gpu-counts).
-
-Training configs under `sparkstreamer/configs/`, one per stage (the released model's recipe):
-
-| Stage | Launcher key | Config | GPUs / SP | Steps | Global batch |
-| --- | --- | --- | ---: | ---: | ---: |
-| 1 | `stage0p5-av` | `sparkstreamer/configs/stage0p5-av.yaml` | 24 / 2 | 400 | 48 |
-| 2 | `causal-multi-dense-fm` | `sparkstreamer/configs/causal-multi-dense-fm.yaml` | 32 / 2 | 618 | 96 |
-| 3 | `causal-multi-rola-d2-fm` | `sparkstreamer/configs/causal-multi-rola-d2-fm.yaml` | 32 / 2 | 412 | 96 |
-| 4 | `causal-few-rola-d2-cd` | `sparkstreamer/configs/causal-few-rola-d2-cd.yaml` | 32 / 2 | 412 | 96 |
-| 5 | `causal-few-rola-d2-dmd-cd` | `sparkstreamer/configs/causal-few-rola-d2-dmd-cd.yaml` | 32 / 4 | 1036 | 48 |
-| 6 | `causal-few-rola-d2-dmd-cd-sgfplus` | `sparkstreamer/configs/causal-few-rola-d2-dmd-cd-sgfplus.yaml` | 32 / 4 | 1036 | 48 |
-| 7 | `causal-few-rola-d2-dmd-cd-sgfplus-extrap` | `sparkstreamer/configs/causal-few-rola-d2-dmd-cd-sgfplus-extrap.yaml` | 32 / 4 | 600 | 48 |
 
 Data is pre-encoded to latents before training (`sparkstreamer preencode`).
 [Training](../docs/training.md) describes each method, data preparation, the
@@ -268,10 +240,26 @@ and whether to enable the fast path (cached condition K/V, fused RoPE + PRoPE).
 
 | Profile | Hardware, length | Route |
 | --- | --- | --- |
-| A | 1x RTX 5090 (32 GiB), 158 frames | Single card: weights and KV streamed from the host (needs a packed merged transformer, not released) |
+| A | 1x RTX 5090 (32 GiB), 158 frames | Single card: weights and KV streamed from the host |
 | B | 4x RTX 5090, 158 frames | Tensor parallel, tile-parallel VAE decode, fast path |
 | C | 4x RTX 5090, 481 frames (20 s) | Profile B with two-phase VAE decode |
 | D | 4x H100 / H200, 481 or 719 frames | Tensor parallel, SM90 TMA sparse kernel, FP8 GEMM |
+
+Profile A loads a packed merged transformer, which this release does not
+include. With the released weights, use the multi-GPU commands in
+[Inference with the released weights](#inference-with-the-released-weights).
+
+The serving entry runs a plan of pre-encoded cases on one or several GPUs. It can
+also load a packed merged transformer with `--merged`, for example on four GPUs:
+
+```bash
+SPARKSTREAMER_ALLOW_TP=1 SPARKSTREAMER_VIDEO_VAE_DTYPE=float16 \
+SPARKSTREAMER_VAE_TILING=1 SPARKSTREAMER_VAE_TILES=1 \
+torchrun --standalone --nproc-per-node=4 scripts/sparkstreamer/vllm_infer.py \
+  --bundle /path/to/models --merged /path/to/merged-mxfp8 \
+  --plan plan.json --cases /path/to/cases \
+  --frames 158 --tp 4 --sp 1 --opt on --output-dir /path/to/out
+```
 
 The exact switches per profile, QAT replay, measurement scopes and
 troubleshooting are in [Deployment](../docs/deployment.md).
