@@ -32,12 +32,14 @@ Layout contract (what the merged arm of the serving stack loads):
   patch in ``MiniMaxH3DiTModel.load_weights``).  The refiner LoRA deltas are
   folded into the BF16 refiner weights because merged mode has no sidecar.
 * ``<output>/transformer/diffusion_pytorch_model.safetensors.index.json``
-  plus a root copy (``vllm_infer.py`` probes the root copy to auto-detect
-  ``quantization=qat``).
+  shard index with plain shard names (the merged arm of the serving stack
+  joins each ``weight_map`` value onto the ``transformer/`` subfolder, so
+  the values carry no ``transformer/`` prefix; ``vllm_infer.py`` probes this
+  index to auto-detect ``quantization=qat``).
 * ``<output>/writer/`` SGF+ writer correction sidecar
   (``SPARKSTREAMER_SGF_PLUS_WRITER``), built exactly like
   ``build_correction``.
-* ``<output>/sparkstreamer_merged_config.json`` transcribed from the
+* ``<output>/config/sparkstreamer_merged_config.json`` transcribed from the
   checkpoint manifest (read automatically by ``vllm_infer.py``).
 
 Run under the training venv (torch cu124 works on this host); serving venv
@@ -411,13 +413,12 @@ def write_shards(out: dict[str, torch.Tensor], output: Path, max_shard_size_gb: 
         payload = {name: out[name] for name in names_in_shard}
         save_file(payload, transformers / filename)
         for name in names_in_shard:
-            weight_map[name] = f"transformer/{filename}"
+            weight_map[name] = filename
             total_size += _bytes_of(out[name])
         print(f"[write] {filename}: {len(names_in_shard)} tensors, {sum(_bytes_of(t) for t in payload.values())/1e9:.2f} GB", flush=True)
     index = {"metadata": {"total_size": total_size}, "weight_map": weight_map}
     text = json.dumps(index, indent=2, sort_keys=True)
     (transformers / "diffusion_pytorch_model.safetensors.index.json").write_text(text)
-    (output / "diffusion_pytorch_model.safetensors.index.json").write_text(text)
     return total_size, index
 
 
@@ -505,8 +506,9 @@ def write_sidecars(
         "sparkstreamer_sgf_plus_split_rola": True,
         "sparkstreamer_audio_layout": str(training_profile["audio_layout"]),
     }
-    (output / "sparkstreamer_merged_config.json").write_text(json.dumps(config, indent=2))
-    print(f"[config] {output / 'sparkstreamer_merged_config.json'}")
+    (output / "config").mkdir(parents=True, exist_ok=True)
+    (output / "config" / "sparkstreamer_merged_config.json").write_text(json.dumps(config, indent=2))
+    print(f"[config] {output / 'config' / 'sparkstreamer_merged_config.json'}")
     if config["rola_rank"] != 128:
         raise ValueError(f"unexpected RoLA rank {config['rola_rank']}")
 
@@ -599,11 +601,10 @@ def main() -> int:
     write_sidecars(output, denoiser, writer, manifest)
 
     files = sorted(
-        [Path("diffusion_pytorch_model.safetensors.index.json")]
-        + [Path("transformer") / f for f in (output / "transformer").glob("*.safetensors")]
+        [Path("transformer") / f for f in (output / "transformer").glob("*.safetensors")]
         + [Path("transformer") / "diffusion_pytorch_model.safetensors.index.json"]
         + [Path("writer") / f for f in (output / "writer").iterdir()]
-        + [Path("sparkstreamer_merged_config.json")]
+        + [Path("config") / "sparkstreamer_merged_config.json"]
     )
     extras = {
         "source_checkpoint": {

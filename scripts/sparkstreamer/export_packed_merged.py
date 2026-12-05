@@ -6,9 +6,8 @@ Loads the base + adapter through the serving path with SPARKSTREAMER_QAT_PACK=ke
 
     <output>/transformer/diffusion_pytorch_model-00001-of-000NN.safetensors   packed QAT + BF16 weights
     <output>/transformer/diffusion_pytorch_model.safetensors.index.json       shard index
-    <output>/diffusion_pytorch_model.safetensors.index.json                   root copy (auto-detection)
     <output>/writer/manifest.json + writer_correction.safetensors             SGF+ writer sidecar
-    <output>/sparkstreamer_merged_config.json                                 merged-mode config (RoLA etc.)
+    <output>/config/sparkstreamer_merged_config.json                          merged-mode config (RoLA etc.)
 
 The exported directory is consumed by scripts/sparkstreamer/vllm_infer.py with
 --merged <output> --quantization qat plus the SPARKSTREAMER_SGF_PLUS_WRITER=<output>/writer
@@ -131,7 +130,7 @@ def _run_arm(args) -> None:
         model_config["sparkstreamer_checkpoint_weights"] = args.weights
     else:
         merged_out = Path(args.output).resolve()
-        sidecar = merged_out / "sparkstreamer_merged_config.json"
+        sidecar = merged_out / "config" / "sparkstreamer_merged_config.json"
         merged_cfg = json.loads(sidecar.read_text())
         if not isinstance(merged_cfg, dict):
             raise ValueError(f"{sidecar}: expected a JSON object")
@@ -232,15 +231,6 @@ def _write_shards(tf_dir: Path, transformer, max_shard_size: str) -> None:
     index = {"metadata": {"total_size": total_size}, "weight_map": weight_map}
     index_bytes = json.dumps(index, indent=2) + "\n"
     (tf_dir / "diffusion_pytorch_model.safetensors.index.json").write_text(index_bytes)
-    # root copy so scripts probing the merged directory root detect the packed format
-    (tf_dir.parent / "diffusion_pytorch_model.safetensors.index.json").write_text(
-        json.dumps(
-            {"metadata": {"total_size": total_size},
-             "weight_map": {key: f"transformer/{name}" for key, name in weight_map.items()}},
-            indent=2,
-        )
-        + "\n"
-    )
     print(
         f"[export] transformer: {len(items)} tensors, {total_size / 2**30:.1f} GiB, "
         f"{shard_index} shards",
@@ -268,8 +258,9 @@ def _write_config_sidecar(out: Path, args) -> None:
         "sparkstreamer_sgf_plus_split_rola": True,
         "sparkstreamer_audio_layout": str(profile.get("audio_layout", "")),
     }
-    (out / "sparkstreamer_merged_config.json").write_text(json.dumps(merged_cfg, indent=2) + "\n")
-    print(f"[export] sparkstreamer_merged_config.json: {json.dumps(merged_cfg)}", flush=True)
+    (out / "config").mkdir(parents=True, exist_ok=True)
+    (out / "config" / "sparkstreamer_merged_config.json").write_text(json.dumps(merged_cfg, indent=2) + "\n")
+    print(f"[export] config/sparkstreamer_merged_config.json: {json.dumps(merged_cfg)}", flush=True)
 
 
 def _write_writer_sidecar(out: Path, args) -> None:

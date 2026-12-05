@@ -147,7 +147,10 @@ def _packed_quantization(path: str) -> str:
     root = Path(path or "")
     index = root / "diffusion_pytorch_model.safetensors.index.json"
     if not index.is_file():
-        return ""
+        # merged packages keep the index inside the transformer/ subfolder
+        index = root / "transformer" / "diffusion_pytorch_model.safetensors.index.json"
+        if not index.is_file():
+            return ""
     try:
         weight_map = json.loads(index.read_text()).get("weight_map", {})
     except (OSError, ValueError):
@@ -323,7 +326,7 @@ def main() -> int:
     }
     if args.merged:
         model_config["sparkstreamer_merged_transformer"] = args.merged
-        merged_config_path = Path(args.merged) / "sparkstreamer_merged_config.json"
+        merged_config_path = Path(args.merged) / "config" / "sparkstreamer_merged_config.json"
         if merged_config_path.is_file():
             merged_config = json.loads(merged_config_path.read_text())
             if not isinstance(merged_config, dict):
