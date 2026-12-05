@@ -147,7 +147,10 @@ def _packed_quantization(path: str) -> str:
     root = Path(path or "")
     index = root / "diffusion_pytorch_model.safetensors.index.json"
     if not index.is_file():
-        return ""
+        # merged packages keep the index inside the transformer/ subfolder
+        index = root / "transformer" / "diffusion_pytorch_model.safetensors.index.json"
+        if not index.is_file():
+            return ""
     try:
         weight_map = json.loads(index.read_text()).get("weight_map", {})
     except (OSError, ValueError):
@@ -323,6 +326,16 @@ def main() -> int:
     }
     if args.merged:
         model_config["sparkstreamer_merged_transformer"] = args.merged
+        merged_config_path = Path(args.merged) / "config" / "sparkstreamer_merged_config.json"
+        if merged_config_path.is_file():
+            merged_config = json.loads(merged_config_path.read_text())
+            if not isinstance(merged_config, dict):
+                raise SystemExit(f"{merged_config_path}: expected a JSON object")
+            audio_layout = merged_config.pop("sparkstreamer_audio_layout", None)
+            if audio_layout:
+                os.environ.setdefault("SPARKSTREAMER_AUDIO_LAYOUT", str(audio_layout))
+            # explicit flags and environment variables win over the shipped sidecar
+            model_config = {**merged_config, **model_config}
     else:
         model_config["sparkstreamer_checkpoint_path"] = args.checkpoint
         model_config["sparkstreamer_checkpoint_weights"] = args.weights

@@ -9,7 +9,7 @@ import sys
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p = argparse.ArgumentParser(description=(__doc__ or "check the MXFP8 QAT packed backend").splitlines()[0])
     p.add_argument("--rows", type=int, default=512)
     p.add_argument("--k", type=int, default=5376)
     p.add_argument("--n", type=int, default=7168)

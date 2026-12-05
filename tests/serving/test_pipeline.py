@@ -349,11 +349,13 @@ def test_packed_weights_turn_quantization_on_by_themselves(tmp_path):
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
 
-    def bundle(packed: bool) -> Path:
-        root = tmp_path / ("packed" if packed else "dense")
+    def bundle(packed: bool, *, merged: bool = False) -> Path:
+        root = tmp_path / (("packed" if packed else "dense") + ("-merged" if merged else ""))
         root.mkdir()
+        index_dir = root / "transformer" if merged else root
+        index_dir.mkdir(parents=True, exist_ok=True)
         suffix = ".weight_codes" if packed else ".weight"
-        (root / "diffusion_pytorch_model.safetensors.index.json").write_text(
+        (index_dir / "diffusion_pytorch_model.safetensors.index.json").write_text(
             json.dumps({"weight_map": {f"blocks.0.attn.to_q{suffix}": "model-00001.safetensors"}})
         )
         return root
@@ -361,6 +363,9 @@ def test_packed_weights_turn_quantization_on_by_themselves(tmp_path):
     assert tool._packed_quantization(str(bundle(True))) == "qat"
     assert tool._packed_quantization(str(bundle(False))) == ""
     assert tool._packed_quantization(str(tmp_path / "missing")) == ""
+    # merged packages keep the index inside the transformer/ subfolder
+    assert tool._packed_quantization(str(bundle(True, merged=True))) == "qat"
+    assert tool._packed_quantization(str(bundle(False, merged=True))) == ""
 
 
 def test_removed_ptq_switch_fails_loudly():

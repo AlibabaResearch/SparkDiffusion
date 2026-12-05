@@ -1,5 +1,5 @@
 diff --git a/tests/diffusion/cache/test_exact_projection_cache.py b/tests/diffusion/cache/test_exact_projection_cache.py
-index cae9e97..3519133 100644
+index cae9e97f4..351913379 100644
 --- a/tests/diffusion/cache/test_exact_projection_cache.py
 +++ b/tests/diffusion/cache/test_exact_projection_cache.py
 @@ -268,3 +268,20 @@ def test_inference_weights_without_versions_use_safe_runtime_path(mocker):
@@ -24,7 +24,7 @@ index cae9e97..3519133 100644
 +            assert torch.equal(cache.project("a", linear, x, lambda: linear(x)), linear(x))
 +    votes.assert_not_called()
 diff --git a/vllm_omni/diffusion/cache/exact_projection_cache.py b/vllm_omni/diffusion/cache/exact_projection_cache.py
-index 896dbc4..8de56fd 100644
+index 896dbc4dd..8de56fd1b 100644
 --- a/vllm_omni/diffusion/cache/exact_projection_cache.py
 +++ b/vllm_omni/diffusion/cache/exact_projection_cache.py
 @@ -129,11 +129,17 @@ class ExactProjectionCache:
@@ -48,7 +48,7 @@ index 896dbc4..8de56fd 100644
              hit = int(get_tp_group().all_reduce(vote).item()) == world_size
          if hit:
 diff --git a/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py b/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py
-index a2e7eb2..a553c0d 100644
+index a2e7eb292..7cb3d51ed 100644
 --- a/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py
 +++ b/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py
 @@ -218,6 +218,31 @@ _FORWARD_SUPPORTED_KWARGS = frozenset(
@@ -110,16 +110,27 @@ index a2e7eb2..a553c0d 100644
                  raise ValueError("MiniMax H3 AdaLN offload requires unquantized BF16 weights")
              if conflicting_offload:
                  raise ValueError("MiniMax H3 AdaLN offload cannot be combined with DiT offload or HSDP")
-@@ -1541,7 +1575,7 @@ class MiniMaxH3DiTModel(nn.Module):
+@@ -1540,10 +1574,15 @@ class MiniMaxH3DiTModel(nn.Module):
+                     raise ValueError(f"duplicate Diffusers H3 weight: {name}")
                  source_names.add(name)
                  module, _, kind = name.rpartition(".")
-                 target = _resolve_native_target(module)
+-                target = _resolve_native_target(module)
 -                if target is None or kind not in {"weight", "bias"}:
-+                if target is None or kind not in _H3_LOADABLE_KINDS:
-                     raise ValueError(f"unsupported Diffusers H3 weight: {name}")
-                 name, layout = f"{target[0]}.{kind}", target[1]
+-                    raise ValueError(f"unsupported Diffusers H3 weight: {name}")
+-                name, layout = f"{target[0]}.{kind}", target[1]
++                if ".attn.rola" not in module:
++                    target = _resolve_native_target(module)
++                    if target is None or kind not in _H3_LOADABLE_KINDS:
++                        raise ValueError(f"unsupported Diffusers H3 weight: {name}")
++                    name, layout = f"{target[0]}.{kind}", target[1]
++                # RoLA weights have no Diffusers-side equivalent; the merged
++                # export ships them under their native ``blocks.N.attn.rola.*``
++                # / ``blocks.N.attn.rola_context.*`` names, which resolve
++                # directly below through ``params.get(name)``.
              param = params.get(name)
-@@ -1554,6 +1588,15 @@ class MiniMaxH3DiTModel(nn.Module):
+             if param is None:
+                 if diffusers_weights:
+@@ -1554,6 +1593,15 @@ class MiniMaxH3DiTModel(nn.Module):
              if layout in {"q", "k", "v"}:
                  # vLLM can load each projection directly into its packed QKV
                  # parameter, including TP slicing and online quantization.
@@ -135,7 +146,7 @@ index a2e7eb2..a553c0d 100644
                  weight_loader(param, loaded_weight, layout)
                  qkv_parts.setdefault(name, set()).add(layout)
              elif name.endswith(".attn.qkv_proj.weight"):
-@@ -1566,7 +1609,7 @@ class MiniMaxH3DiTModel(nn.Module):
+@@ -1566,7 +1614,7 @@ class MiniMaxH3DiTModel(nn.Module):
                      head_dim=self.arch.attention_head_dim,
                  )
                  weight_loader(param, loaded_weight)
