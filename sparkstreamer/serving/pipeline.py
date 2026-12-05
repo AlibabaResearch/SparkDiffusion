@@ -1077,7 +1077,13 @@ def _shard(A: torch.Tensor, B: torch.Tensor, weight: torch.Tensor, in_features: 
     )
 
 
-def install_writer_correction(transformer: nn.Module, tensors: Mapping[str, torch.Tensor], manifest: Mapping[str, Any]) -> int:
+def install_writer_correction(
+    transformer: nn.Module,
+    tensors: Mapping[str, torch.Tensor],
+    manifest: Mapping[str, Any],
+    *,
+    host_blocks: int = 0,
+) -> int:
 
     rank = int(manifest["rank"])
     alpha = int(manifest.get("alpha", rank))
@@ -1093,6 +1099,10 @@ def install_writer_correction(transformer: nn.Module, tensors: Mapping[str, torc
         pass
 
     modules = dict(transformer.named_modules())
+    # install_block_offload stages the last host_blocks blocks on the host right after this; their writer factors
+    # are built there so they never sit on the GPU during load (about 7.4 GiB for all 50 blocks at rank 384).
+    total_blocks = len(getattr(transformer, "blocks", ()))
+    host_prefixes = tuple(f"blocks.{index}." for index in range(max(0, total_blocks - host_blocks), total_blocks))
     pending: dict[str, list[tuple[str, torch.Tensor, torch.Tensor]]] = {}
     for prefix, count in BLOCK_COUNTS:
         for index in range(count):
@@ -1146,7 +1156,8 @@ def install_writer_correction(transformer: nn.Module, tensors: Mapping[str, torc
             raise ValueError(
                 f"SGF+ writer correction covers {width} of {int(weight.shape[0])} output rows at {name}"
             )
-        installations.append((module, sharded, weight.device))
+        device = torch.device("cpu") if host_blocks > 0 and name.startswith(host_prefixes) else weight.device
+        installations.append((module, sharded, device))
     for module, factors, device in installations:
         module.add_module("sparkstreamer_writer", _WriterSidecar(factors, scale, device=device))
         module.register_forward_hook(_writer_hook)
@@ -2569,7 +2580,9 @@ class SparkARPipeline(nn.Module, SupportImageInput, SupportsComponentDiscovery):
             )
         if _writer_root:
             tensors, manifest = load_writer_correction(_writer_root)
-            patched = install_writer_correction(self.transformer, tensors, manifest)
+            patched = install_writer_correction(
+                self.transformer, tensors, manifest, host_blocks=getattr(self, "_offload_blocks", 0)
+            )
             self._sgf_plus = True
             logger.info(
                 f"[sparkstreamer] SGF+ writer correction on {patched} projections "
