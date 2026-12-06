@@ -16,7 +16,7 @@ environment variable.
 Run inside a venv prepared by scripts/sparkstreamer/install_serving.sh, e.g.:
 
     SPARKSTREAMER_QAT_PACK=kernels CUDA_VISIBLE_DEVICES=0 python scripts/sparkstreamer/export_packed_merged.py \
-        --bundle /path/to/SolarWM-h3-33B-base-vae-decoder-fixed-20261021 \
+        --bundle /path/to/models/MiniMax-H3-diffusers \
         --checkpoint /path/to/SparkStreamer-H3-33B-158F-4Step-FP8 \
         --output /path/to/sparkstreamer-merged-export \
         --verify

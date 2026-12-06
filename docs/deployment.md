@@ -43,8 +43,8 @@ and vLLM backends; switches in
 > is the stage-7 adapter checkpoint (live weights, step 600) with its silence /
 > encoder-contract files; the MiniMax-H3 base is converted by you. Commands are
 > in [Released weights](inference.md#released-weights). It serves with Recipe B
-> (§4.2). No packed merged transformer is released yet, so Recipe A (one 32 GB
-> GPU) needs one you build yourself.
+> (§4.2). Its `merged/` subfolder is the packed merged transformer that
+> Recipe A (one 32 GB GPU, §4.1) loads.
 
 ---
 
@@ -201,19 +201,25 @@ path off, and the multi-GPU path keeps weights resident and uses the fast path.
 Requirements:
 
 - **Packed, pre-merged QAT weights** (`weight_codes` / `weight_scales` on
-  disk). An adapter checkpoint needs the full BF16 base (about 66 GB) at load
+  disk): the released `merged/` subfolder
+  ([Released weights](inference.md#released-weights)), or an export of your own
+  checkpoint (`scripts/sparkstreamer/export_packed_merged.py`). An adapter checkpoint needs the full BF16 base (about 66 GB) at load
   time, and a merged BF16 transformer does not fit either. AdaLN host offload,
   which this recipe needs, also requires merged weights.
 - A GPU with a packed-GEMM backend (§5.3).
+- Host RAM: the text encoder, VAE decoder, AdaLN weights and streamed blocks
+  sit in pinned host memory. Peak use at 158 frames is about 181 GiB, or about
+  159 GiB with `PYTORCH_ALLOC_CONF=pinned_max_round_threshold_mb:64`.
 
 ```bash
 export SPARKSTREAMER_SINGLE_CARD=1                 # stream everything, fast path forced off
-export SPARKSTREAMER_AUDIO_LAYOUT=chunk_causal     # a merged checkpoint has no manifest to declare its audio layout
 export SPARKSTREAMER_VIDEO_VAE_DTYPE=float16       # optional: halves VAE residency (default float32)
+export PYTORCH_ALLOC_CONF=pinned_max_round_threshold_mb:64   # optional: about 23 GiB less host RAM
 
 torchrun --standalone --nproc-per-node=1 scripts/sparkstreamer/vllm_infer.py \
     --bundle /path/to/models \
-    --merged /path/to/packed-merged-transformer \
+    --merged /path/to/SparkStreamer-H3-33B-158F-4Step-FP8/merged \
+    --silence /path/to/SparkStreamer-H3-33B-158F-4Step-FP8/h3_silence_153_158_170.safetensors \
     --plan /path/to/plan.json --cases /path/to/work/cases \
     --frames 158 --tp 1 --sp 1 \
     --provider triton --opt on \
@@ -222,6 +228,13 @@ torchrun --standalone --nproc-per-node=1 scripts/sparkstreamer/vllm_infer.py \
 
 Notes:
 
+- `vllm_infer.py` reads the package's sidecars: `config/sparkstreamer_merged_config.json`
+  (RoLA contract, audio layout `chunk_causal`, audio lag 12 and window rule)
+  and, if present, `writer/` as `SPARKSTREAMER_SGF_PLUS_WRITER` (the SGF+
+  writer correction of a stage-7 package). Environment variables you set
+  yourself win. For a merged directory without these sidecars, set
+  `SPARKSTREAMER_AUDIO_LAYOUT`, `SPARKSTREAMER_AUDIO_LAG` and
+  `SPARKSTREAMER_SGF_PLUS_WRITER` by hand.
 - `vllm_infer.py` detects packed weights from the shard index and sets
   `--quantization qat` itself. Pass `--quantization qat` explicitly to be sure.
   Do not combine packed weights with fake quantization (`--quant on`): the
@@ -737,8 +750,10 @@ Notes:
 - **No packed kernels below SM89** (A100 and older). Those cards can run BF16
   or fake-quantized replay only. `emulate` is for numerics, not speed.
 - **Packing an adapter needs multiple GPUs.** `SPARKSTREAMER_QAT_PACK=kernels`
-  needs a TP-sharded base. A single card needs a packed merged export, and
-  this repository does not include a tool that writes one.
+  needs a TP-sharded base. A single card needs a packed merged export: use the
+  released `merged/`, or write one from your own checkpoint with
+  `scripts/sparkstreamer/export_packed_merged.py` (through the serving stack) or
+  `export_packed_merged_offline.py` (no vLLM needed).
 - **Stages.** vLLM serves AV-curriculum stages 2-6 (5 and 6 for deployment)
   and Stage1-R. A stage-7 checkpoint (the released model) has the SGF+ form
   of stage 6 and is served as stage 6. Bidirectional stage-0.5 and teacher-forcing stage-1

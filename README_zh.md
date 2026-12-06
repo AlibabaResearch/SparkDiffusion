@@ -86,7 +86,7 @@ Community License 约束,不是 Apache-2.0,带有使用限制,使用前请先查
   套推理封装脚本对比。
 - **可插拔稀疏注意力注册表**:自定义注意力变体无需改动核心训练/蒸馏/推理代码即可接入。
 - **SparkStreamer 流式音视频生成**:块因果音视频生成,RoLA 稀疏注意力、4 步蒸馏、推理端精确回放的
-  MXFP8 QAT,以及多卡的 vLLM-Omni 部署路径(单卡要用打包合并的 transformer,本次未发布)
+  MXFP8 QAT,以及从单张 32 GB 显卡(使用发布的打包合并 transformer)到多卡的 vLLM-Omni 部署路径
   ([SparkStreamer README](sparkstreamer/README_zh.md))。
 
 ## 仓库结构

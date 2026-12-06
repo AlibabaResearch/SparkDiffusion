@@ -54,7 +54,7 @@ VAE 解码可以在请求进行中流式完成。一次会话以文本、首帧�
 - **长度外推**:发布阶段使用混合长度 rollout(最长 145 个 latent)训练,可生成超过 158 帧训练
   片段的长视频。
 - **从消费级显卡到整机部署**:多卡路径使用张量 / 序列并行和分块并行 VAE 解码;单卡路径从主机流式加载
-  权重和 KV(33B 跑在一张 32 GiB 显卡上,要用打包合并的 transformer,本次未发布)。
+  权重和 KV(33B 跑在一张 32 GiB 显卡上,使用发布的打包合并 transformer)。
 
 ## 模型权重
 
@@ -71,7 +71,8 @@ VAE 解码可以在请求进行中流式完成。一次会话以文本、首帧�
 MiniMax-H3 底座不在发布内容里:请用 `scripts/sparkstreamer/convert_h3_training_weights.py` 把官方
 [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) 权重转换为 Diffusers 格式,适配器加载在它上面。
 
-本次不发布单张 32 GB 显卡使用的打包合并 transformer。
+单张 32 GB 显卡使用的打包合并 transformer 也已发布,在 [`merged/`](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8/tree/main/merged) 目录(约 52 GiB;底座已合并在内,
+只需要转换后底座里的文本编码器和 VAE)。
 命令见 [发布权重](../docs/inference.md#released-weights)。
 
 MiniMax-H3 底座及由其派生的所有适配器和 checkpoint 受
@@ -207,8 +208,8 @@ H100 / H200 走 FP8 路径),以及是否开启快速路径(缓存条件 K/V、�
 | C | 4 张 RTX 5090,481 帧(20 秒) | 在配置 B 基础上使用两阶段 VAE 解码 |
 | D | 4 张 H100 / H200,481 或 719 帧 | 张量并行、SM90 TMA 稀疏算子、FP8 GEMM |
 
-配置 A 要加载打包合并的 transformer,本次没有发布。用发布权重时,请用
-[用发布权重推理](#用发布权重推理)里的多卡命令。
+配置 A 加载发布的打包合并 transformer(`merged/`),命令见
+[部署文档 §4.1](../docs/deployment.md#41-recipe-a-single-gpu-low-memory-eg-one-32-gb-rtx-5090)。
 
 部署入口在单卡或多卡上运行一组预编码好的样例,也可以用 `--merged` 加载打包合并的 transformer,例如四卡:
 

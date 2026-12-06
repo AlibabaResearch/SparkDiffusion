@@ -98,8 +98,8 @@ use.
   without touching the core training/distillation/inference code.
 - **SparkStreamer for streaming audio-visual generation** — chunk-causal audio-video
   generation with RoLA sparse attention, 4-step distillation, MXFP8 QAT replayed
-  exactly at inference, and a vLLM-Omni serving path for several GPUs (one GPU needs a packed
-  merged transformer, not in this release)
+  exactly at inference, and a vLLM-Omni serving path from one 32 GB GPU (with the released packed
+  merged transformer) to several GPUs
   ([SparkStreamer README](sparkstreamer/README.md)).
 
 ## Repository Layout

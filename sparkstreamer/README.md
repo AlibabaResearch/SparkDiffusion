@@ -65,8 +65,8 @@ If the player does not load, [download the demo](../assets/sparkstreamer-demo.mp
   (up to 145 latents), for long videos beyond the 158-frame training clips.
 - **Deployment from consumer GPUs to a node**: a tensor / sequence-parallel
   route with tile-parallel VAE decode, and a single-card route that streams
-  weights and KV from the host (33B on one 32 GiB card; it needs a packed
-  merged transformer, which this release does not include).
+  weights and KV from the host (33B on one 32 GiB card, with the released
+  packed merged transformer).
 
 ## Model Weights
 
@@ -89,7 +89,9 @@ The MiniMax-H3 base is not included: convert the official
 Diffusers layout with `scripts/sparkstreamer/convert_h3_training_weights.py`
 and load the adapter on top of it.
 
-A packed merged transformer for one 32 GB GPU is not part of this release.
+For one 32 GB GPU, the release also ships a packed merged transformer in
+[`merged/`](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8/tree/main/merged) (about 52 GiB; the base
+is merged in, so it needs only the text encoder and VAEs of the converted bundle).
 Commands: [Released weights](../docs/inference.md#released-weights).
 
 The MiniMax-H3 base model and every adapter or checkpoint derived from it are
@@ -245,9 +247,8 @@ and whether to enable the fast path (cached condition K/V, fused RoPE + PRoPE).
 | C | 4x RTX 5090, 481 frames (20 s) | Profile B with two-phase VAE decode |
 | D | 4x H100 / H200, 481 or 719 frames | Tensor parallel, SM90 TMA sparse kernel, FP8 GEMM |
 
-Profile A loads a packed merged transformer, which this release does not
-include. With the released weights, use the multi-GPU commands in
-[Inference with the released weights](#inference-with-the-released-weights).
+Profile A loads the released packed merged transformer (`merged/`); the
+command is in [Deployment §4.1](../docs/deployment.md#41-recipe-a-single-gpu-low-memory-eg-one-32-gb-rtx-5090).
 
 The serving entry runs a plan of pre-encoded cases on one or several GPUs. It can
 also load a packed merged transformer with `--merged`, for example on four GPUs:
