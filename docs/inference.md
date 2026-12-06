@@ -37,9 +37,16 @@ repository root, so the download directory is itself the checkpoint directory:
 
 ```bash
 export PKG=/path/to/SparkStreamer-H3-33B-158F-4Step-FP8
-hf download alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8 --local-dir "$PKG"
-# add --exclude ema.pt to skip the 16.6 GB EMA copy
+# several GPUs: the adapter release at the root (about 8 GB without the EMA copy)
+hf download alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8 --local-dir "$PKG" \
+  --exclude "merged/*" "ema.pt"
+# one 32 GB GPU: add the packed merged transformer (about 52 GiB)
+hf download alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8 --local-dir "$PKG" \
+  --include "merged/*"
 ```
+
+The whole repository is about 81 GB: the 56 GB `merged/` and the 16.6 GB
+`ema.pt` are only needed for one-GPU serving and EMA comparison.
 
 ```
 $PKG/                                        # stage 7, step 600
@@ -50,7 +57,12 @@ $PKG/                                        # stage 7, step 600
 ├── h3_silence_153_158_170.safetensors       # silence latents of the training data
 ├── h3_silence_153_158_170.json
 ├── encoder_contract.json                    # encoder contract of the training data
-└── README.md, LICENSE, NOTICE, ...          # model card, license and provenance records
+├── config.json, release.json                # release index
+├── README.md, LICENSE, NOTICE, ...          # model card, license and provenance records
+└── merged/                                  # one-GPU package: packed merged transformer
+    ├── transformer/                         # base + stage-7 LoRA/RoLA merged, MXFP8 codes/scales
+    ├── config/sparkstreamer_merged_config.json   # RoLA and audio contract, read by vllm_infer.py
+    └── writer/                              # SGF+ writer correction
 ```
 
 - **Use `live`** (`adapter.pt`): it is the released model. `ema.pt` is included
@@ -66,9 +78,12 @@ $PKG/                                        # stage 7, step 600
   the Diffusers layout with `scripts/sparkstreamer/convert_h3_training_weights.py`
   ([Training](training.md#environment-and-base-weights)); `BASE` below is that
   converted directory.
-- There is no single-GPU packed merged transformer yet; one 32 GB GPU
-  ([Deployment §4.1](deployment.md#41-recipe-a-single-gpu-low-memory-eg-one-32-gb-rtx-5090))
-  is not supported with this release. Use several GPUs.
+- **One 32 GB GPU** loads `merged/` (`--merged "$PKG/merged"`), a packed export
+  of the same live weights with the base merged in, so it needs only the text
+  encoder and VAEs of `BASE`; see
+  [Deployment §4.1](deployment.md#41-recipe-a-single-gpu-low-memory-eg-one-32-gb-rtx-5090).
+  It needs about 160-180 GiB of host RAM. `merged/README.md` in the repository
+  has its own model card.
 - The base model and every adapter derived from it are under the
   [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE).
 

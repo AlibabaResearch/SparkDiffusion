@@ -343,6 +343,11 @@ def main() -> int:
                 os.environ.setdefault("SPARKSTREAMER_AUDIO_WINDOW", str(audio_window))
             # explicit flags and environment variables win over the shipped sidecar
             model_config = {**merged_config, **model_config}
+        # an SGF+ (stage 7) package ships its writer correction beside the transformer; without it the commit
+        # forward silently runs without the writer
+        writer_dir = Path(args.merged) / "writer"
+        if (writer_dir / "manifest.json").is_file():
+            os.environ.setdefault("SPARKSTREAMER_SGF_PLUS_WRITER", str(writer_dir))
     else:
         model_config["sparkstreamer_checkpoint_path"] = args.checkpoint
         model_config["sparkstreamer_checkpoint_weights"] = args.weights
