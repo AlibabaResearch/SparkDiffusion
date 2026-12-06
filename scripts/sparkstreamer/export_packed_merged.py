@@ -137,6 +137,12 @@ def _run_arm(args) -> None:
         audio_layout = merged_cfg.pop("sparkstreamer_audio_layout", None)
         if audio_layout:
             os.environ.setdefault("SPARKSTREAMER_AUDIO_LAYOUT", str(audio_layout))
+        audio_lag = merged_cfg.pop("sparkstreamer_audio_lag_latents", None)
+        if audio_lag is not None:
+            os.environ.setdefault("SPARKSTREAMER_AUDIO_LAG", str(int(audio_lag)))
+        audio_window = merged_cfg.pop("sparkstreamer_audio_window_rule", None)
+        if audio_window:
+            os.environ.setdefault("SPARKSTREAMER_AUDIO_WINDOW", str(audio_window))
         model_config = {**merged_cfg, **model_config}
         model_config["sparkstreamer_merged_transformer"] = str(merged_out)
         quantization = "qat"
@@ -177,6 +183,8 @@ def _iter_export_tensors(transformer):
     for name, param in transformer.named_parameters():
         if param.numel() == 0:
             continue  # packed projections leave an empty .weight placeholder
+        if ".sparkstreamer_writer." in name:
+            continue  # the SGF+ writer correction ships as a separate sidecar
         yield name, param
     for name, buffer in transformer.named_buffers():
         if buffer.numel() == 0:
@@ -257,6 +265,8 @@ def _write_config_sidecar(out: Path, args) -> None:
         "sparkstreamer_rola_force_current_block": bool(rola.get("force_current_block", True)),
         "sparkstreamer_sgf_plus_split_rola": True,
         "sparkstreamer_audio_layout": str(profile.get("audio_layout", "")),
+        "sparkstreamer_audio_lag_latents": int(profile.get("audio_lag_latents", 0) or 0),
+        "sparkstreamer_audio_window_rule": str(profile.get("audio_window_rule", "time_trim")),
     }
     (out / "config").mkdir(parents=True, exist_ok=True)
     (out / "config" / "sparkstreamer_merged_config.json").write_text(json.dumps(merged_cfg, indent=2) + "\n")

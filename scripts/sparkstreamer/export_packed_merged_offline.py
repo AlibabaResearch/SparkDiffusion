@@ -505,6 +505,8 @@ def write_sidecars(
         "sparkstreamer_rola_force_current_block": bool(rola["force_current_block"]),
         "sparkstreamer_sgf_plus_split_rola": True,
         "sparkstreamer_audio_layout": str(training_profile["audio_layout"]),
+        "sparkstreamer_audio_lag_latents": int(training_profile.get("audio_lag_latents", 0) or 0),
+        "sparkstreamer_audio_window_rule": str(training_profile.get("audio_window_rule", "time_trim")),
     }
     (output / "config").mkdir(parents=True, exist_ok=True)
     (output / "config" / "sparkstreamer_merged_config.json").write_text(json.dumps(config, indent=2))

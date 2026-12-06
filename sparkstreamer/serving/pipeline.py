@@ -1020,12 +1020,16 @@ class _WriterSidecar(nn.Module):
     def __init__(self, factors: list[tuple[torch.Tensor, torch.Tensor]], scale: float, *, device: torch.device):
         super().__init__()
         self.count, self.scale = len(factors), scale
+        # Frozen parameters rather than buffers: Module.to() rebinds a parameter's data in place but replaces
+        # buffer objects, and the vLLM-Omni loader moves each quantized projection (this sidecar included) to
+        # the device and back after load_weights, so block streaming would lose track of buffers.
         for index, (A, B) in enumerate(factors):
-            self.register_buffer(f"A{index}", A.detach().to(device=device, dtype=torch.bfloat16).contiguous())
-            self.register_buffer(f"B{index}", B.detach().to(device=device, dtype=torch.bfloat16).contiguous())
+            for key, value in ((f"A{index}", A), (f"B{index}", B)):
+                tensor = value.detach().to(device=device, dtype=torch.bfloat16).contiguous()
+                self.register_parameter(key, nn.Parameter(tensor, requires_grad=False))
 
     def forward(self, value: torch.Tensor) -> torch.Tensor:
-        buffers = self._buffers
+        buffers = self._parameters
         value = value.to(buffers["A0"].dtype)
         if self.count == 1:
             return F.linear(F.linear(value, buffers["A0"]), buffers["B0"]) * self.scale
@@ -1073,7 +1077,13 @@ def _shard(A: torch.Tensor, B: torch.Tensor, weight: torch.Tensor, in_features: 
     )
 
 
-def install_writer_correction(transformer: nn.Module, tensors: Mapping[str, torch.Tensor], manifest: Mapping[str, Any]) -> int:
+def install_writer_correction(
+    transformer: nn.Module,
+    tensors: Mapping[str, torch.Tensor],
+    manifest: Mapping[str, Any],
+    *,
+    host_blocks: int = 0,
+) -> int:
 
     rank = int(manifest["rank"])
     alpha = int(manifest.get("alpha", rank))
@@ -1089,6 +1099,10 @@ def install_writer_correction(transformer: nn.Module, tensors: Mapping[str, torc
         pass
 
     modules = dict(transformer.named_modules())
+    # install_block_offload stages the last host_blocks blocks on the host right after this; their writer factors
+    # are built there so they never sit on the GPU during load (about 7.4 GiB for all 50 blocks at rank 384).
+    total_blocks = len(getattr(transformer, "blocks", ()))
+    host_prefixes = tuple(f"blocks.{index}." for index in range(max(0, total_blocks - host_blocks), total_blocks))
     pending: dict[str, list[tuple[str, torch.Tensor, torch.Tensor]]] = {}
     for prefix, count in BLOCK_COUNTS:
         for index in range(count):
@@ -1125,6 +1139,11 @@ def install_writer_correction(transformer: nn.Module, tensors: Mapping[str, torc
     for name, factors in pending.items():
         module = modules.get(name)
         weight = getattr(module, "weight", None)
+        codes = getattr(module, "weight_codes", None)
+        if isinstance(codes, torch.Tensor) and (not isinstance(weight, torch.Tensor) or weight.numel() == 0):
+            # Packed MXFP8 projections (the packed merged export) carry weight_codes [out, in] instead of a
+            # BF16 weight; the writer correction only needs the output/input sizes and the device.
+            weight = codes
         if module is None or not isinstance(weight, torch.Tensor) or hasattr(module, "sparkstreamer_writer"):
             raise ValueError(f"SparkStreamer native projection missing or already corrected: {name}")
         factors.sort(key=lambda item: {"to_q": 0, "to_k": 1, "to_v": 2, "plain": 0}[item[0]])
@@ -1137,7 +1156,8 @@ def install_writer_correction(transformer: nn.Module, tensors: Mapping[str, torc
             raise ValueError(
                 f"SGF+ writer correction covers {width} of {int(weight.shape[0])} output rows at {name}"
             )
-        installations.append((module, sharded, weight.device))
+        device = torch.device("cpu") if host_blocks > 0 and name.startswith(host_prefixes) else weight.device
+        installations.append((module, sharded, device))
     for module, factors, device in installations:
         module.add_module("sparkstreamer_writer", _WriterSidecar(factors, scale, device=device))
         module.register_forward_hook(_writer_hook)
@@ -2560,7 +2580,9 @@ class SparkARPipeline(nn.Module, SupportImageInput, SupportsComponentDiscovery):
             )
         if _writer_root:
             tensors, manifest = load_writer_correction(_writer_root)
-            patched = install_writer_correction(self.transformer, tensors, manifest)
+            patched = install_writer_correction(
+                self.transformer, tensors, manifest, host_blocks=getattr(self, "_offload_blocks", 0)
+            )
             self._sgf_plus = True
             logger.info(
                 f"[sparkstreamer] SGF+ writer correction on {patched} projections "
