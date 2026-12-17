@@ -48,7 +48,7 @@ See the [SparkStreamer README](sparkstreamer/README.md).
 ### Demo
 
 <div align="center">
-  <video src="https://github.com/user-attachments/assets/bdf7f876-0d7f-4d34-a774-34c4e28b2878" width="70%" controls></video>
+  <video src="https://github.com/user-attachments/assets/0e03b22c-3431-4017-9465-648bf37f9e35" width="70%" controls></video>
 </div>
 
 ### Papers
