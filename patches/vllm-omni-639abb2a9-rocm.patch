@@ -1,0 +1,14 @@
+diff --git a/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py b/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py
+--- a/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py
++++ b/vllm_omni/diffusion/models/minimax_h3/minimax_h3_transformer.py
+@@ -1350,8 +1350,8 @@ class MiniMaxH3DiTModel(nn.Module):
+         if type(offload_adaln) is not bool:
+             raise ValueError("minimax_h3_adaln_offload must be a boolean")
+         if offload_adaln:
+-            if not current_omni_platform.is_cuda():
+-                raise ValueError("MiniMax H3 AdaLN offload requires CUDA")
++            if not (current_omni_platform.is_cuda() or current_omni_platform.is_rocm()):
++                raise ValueError("MiniMax H3 AdaLN offload requires CUDA or ROCm")
+             # QAT leaves AdaLN bf16, so its weights can still be staged; only a
+             # config that actually quantizes this projection must stay resident.
+             probe = getattr(quant_config, "quantizes_prefix", None)

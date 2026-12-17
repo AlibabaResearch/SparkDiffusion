@@ -1,0 +1,101 @@
+SparkDiffusion
+Copyright (c) 2025-2026 Alibaba Group Holding Limited.
+
+Licensed under the Apache License, Version 2.0 (see LICENSE.txt).
+
+This product includes software developed by third parties. Each source file
+derived from third-party code keeps its upstream copyright header; files this
+project modified say so in their header.
+
+================================================================================
+SparkDiffusion (DiT acceleration): sparkdiffusion/, imaginaire/
+================================================================================
+
+  NVIDIA rCM / Imaginaire, Apache-2.0
+    Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES.
+    https://github.com/NVlabs/rcm
+    The training framework under imaginaire/ and the distillation code are
+    derived from it (SPDX headers in the files).
+
+  Wan 2.1 / Wan 2.2 (Alibaba Wan Team), Apache-2.0
+    Copyright 2024-2025 The Alibaba Wan Team Authors.
+    Network, tokenizer and sampler code under sparkdiffusion/networks/,
+    sparkdiffusion/tokenizers/ and sparkdiffusion/samplers/.
+
+  SLA (thu-ml Sparse-Linear Attention), Apache-2.0
+    https://github.com/thu-ml/SLA
+    Used through the SLA_SRC checkout for RoLa training; not vendored.
+
+  Hugging Face finetrainers and Diffusers, Apache-2.0
+    https://github.com/huggingface/finetrainers
+    https://github.com/huggingface/diffusers
+
+================================================================================
+SparkStreamer (block-causal AR acceleration): sparkstreamer/
+================================================================================
+
+  SolarWM, Apache-2.0
+    Copyright 2026 SolarWM Contributors.
+    https://github.com/Junchao-cs/SolarWM at ce1da4e7705391eda8eeda6016c0fd3f614b975e
+    The trainer core (config, runtime, checkpoint, data, preencode, training,
+    inference, cli) and the MiniMax-H3 backend files that SolarWM already had
+    under sparkstreamer/ are modified from SolarWM; so are parts of
+    serving/{transformer,attention,cache,pipeline,vae}.py (camera, token layout,
+    chunk-causal attention, sampling, the checkpoint contract, conditioning and
+    temporal decode arithmetic). Those files carry a "Modified from SolarWM" /
+    "adapted from SolarWM" line. Trainer files without that line were written
+    for SparkStreamer; docs/training.md ("Where the code comes from") lists them.
+
+  PRoPE: Projective Positional Encoding for Multiview Transformers, MIT
+    Copyright (c) the PRoPE authors.
+    Camera projective arithmetic in backends/minimax_h3/torch_prope.py
+    (Apache-2.0 AND MIT) and serving/transformer.py, serving/attention.py,
+    as vendored in SolarWM. The MIT license text is at the end of this file.
+
+  vLLM-Omni, Apache-2.0
+    https://github.com/vllm-project/vllm-omni at 639abb2a9fca94f2f2e0be4df184d3f161e46080
+    SparkStreamer serving runs as a vLLM-Omni plugin. patches/vllm-omni-639abb2a9.patch
+    modifies two vLLM-Omni files (MiniMax-H3 QAT packed-weight loading and the
+    exact projection cache); it is a derivative of vLLM-Omni under its license.
+
+  Self Gradient Forcing+ (SGF+), Apache-2.0
+    arXiv:2610.10429, https://github.com/Zihan-Su/Self_Gradient_Forcing_Plus
+    The role-specific (writer / denoiser) LoRA of backends/minimax_h3/sgf_plus.py
+    implements the method described there and follows the structure of that
+    repository's DualLoRALinear.
+
+================================================================================
+Models, weights and data
+================================================================================
+
+Model weights, backbone packages and datasets are NOT distributed here and carry
+their own terms, several of which are not Apache-2.0 (for example the MiniMax-H3
+and Wan model licenses). Obtain each from its publisher and check its license
+before using or redistributing it or anything you produce with it.
+
+================================================================================
+PRoPE license text
+================================================================================
+
+MIT License
+
+Copyright (c) Authors of
+"PRoPE: Projective Positional Encoding for Multiview Transformers"
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

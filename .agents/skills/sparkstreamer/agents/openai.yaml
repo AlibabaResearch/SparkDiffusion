@@ -1,0 +1,4 @@
+interface:
+  display_name: "SparkStreamer"
+  short_description: "Setup, train, infer, and serve SparkStreamer (33B AR audio-video MiniMax-H3)"
+  default_prompt: "Use $sparkstreamer to set up, train, run inference, or deploy SparkStreamer."
