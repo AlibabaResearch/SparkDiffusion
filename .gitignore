@@ -23,6 +23,7 @@ datasets/distill/*
 *.jpg
 *.jpeg
 *.webp
+!assets/demo-preview.webp
 *.pgm
 *.tiff
 *.tif
