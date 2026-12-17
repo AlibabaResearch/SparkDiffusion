@@ -45,12 +45,9 @@
 
 ### 演示视频
 
-<p align="center">
-  <a href="https://sparkdiffusion.github.io/assets/SparkDiffusion_40s_comparison_v4-Dp5By0Yh.mp4">
-    <img src="assets/demo-preview.webp" width="768" alt="全注意力与 SparkDiffusion 生成效果对比，蒸汽火车驶过高架桥"><br>
-    在线播放 40 秒演示视频</a> ·
-  <a href="assets/demo.mp4?raw=true">下载 MP4（7.4 MB）</a>
-</p>
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/c7f78418-50ac-4924-9251-ef070c406ecc" width="70%" controls></video>
+</div>
 
 ### 论文
 

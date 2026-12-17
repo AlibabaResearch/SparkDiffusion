@@ -47,12 +47,9 @@ See the [SparkStreamer README](sparkstreamer/README.md).
 
 ### Demo
 
-<p align="center">
-  <a href="https://sparkdiffusion.github.io/assets/SparkDiffusion_40s_comparison_v4-Dp5By0Yh.mp4">
-    <img src="assets/demo-preview.webp" width="768" alt="Full attention and SparkDiffusion side by side, showing a steam train crossing a viaduct"><br>
-    Watch the 40-second demo</a> ·
-  <a href="assets/demo.mp4?raw=true">Download MP4 (7.4 MB)</a>
-</p>
+<div align="center">
+  <video src="https://github.com/user-attachments/assets/c7f78418-50ac-4924-9251-ef070c406ecc" width="70%" controls></video>
+</div>
 
 ### Papers
 
