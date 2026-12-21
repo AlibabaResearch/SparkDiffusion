@@ -46,6 +46,20 @@ def test_load_and_override_has_stable_digest(tmp_path: Path) -> None:
     assert first.resolved_digest == second.resolved_digest
 
 
+@pytest.mark.parametrize("key", ["", ".runtime.seed", "runtime..seed", "runtime.seed."])
+def test_override_rejects_empty_key_segments(tmp_path: Path, key: str) -> None:
+    path = _write(tmp_path, _base())
+
+    with pytest.raises(ConfigurationError, match="override has an empty key") as exc:
+        load_config(path, [f"{key}=private-value"])
+    assert "private-value" not in str(exc.value)
+
+
+def test_override_preserves_dots_and_equals_in_value(tmp_path: Path) -> None:
+    resolved = load_config(_write(tmp_path, _base()), ["metadata.label=a..b=c"])
+    assert resolved.values["metadata"]["label"] == "a..b=c"
+
+
 def test_canonical_json_round_trip_preserves_scientific_notation_floats(
     tmp_path: Path,
 ) -> None:
