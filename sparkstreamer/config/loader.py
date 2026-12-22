@@ -105,9 +105,9 @@ def _parse_override(raw: str) -> tuple[list[str], Any]:
     if "=" not in raw:
         raise ConfigurationError(f"override must be KEY=VALUE, got {raw!r}")
     dotted, value = raw.split("=", 1)
-    keys = [part for part in dotted.split(".") if part]
-    if not keys:
-        raise ConfigurationError(f"override has an empty key: {raw!r}")
+    keys = dotted.split(".")
+    if "" in keys:
+        raise ConfigurationError(f"override has an empty key: {dotted!r}")
     try:
         parsed = yaml.load(value, Loader=_StrictSafeLoader)
     except (yaml.YAMLError, ConfigurationError) as exc:
