@@ -147,14 +147,15 @@ source scripts/env.sh
 
 `scripts/env.sh` adds the repository to `PYTHONPATH`, enables offline defaults
 for Hugging Face and W&B, and defines repository-relative data/output roots.
-Override any root when local storage is elsewhere:
+If you store files elsewhere, export only the paths you want to override
+before sourcing `scripts/env.sh`:
 
 ```bash
-PRETRAIN_ROOT=/path/to/pretrain_weights \
-DISTILL_DATA_ROOT=/path/to/distill_data \
-ROLA_DATA_ROOT=/path/to/rola_data \
-DISTILL_OUTPUT_ROOT=/path/to/distill_outputs \
-ROLA_OUTPUT_ROOT=/path/to/rola_outputs \
+export PRETRAIN_ROOT=/path/to/pretrain_weights
+export DISTILL_DATA_ROOT=/path/to/distill_data
+export ROLA_DATA_ROOT=/path/to/rola_data
+export DISTILL_OUTPUT_ROOT=/path/to/distill_outputs
+export ROLA_OUTPUT_ROOT=/path/to/rola_outputs
 source scripts/env.sh
 ```
 
