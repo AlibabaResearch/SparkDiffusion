@@ -77,6 +77,7 @@ def test_canonical_json_round_trip_preserves_scientific_notation_floats(
 def test_training_output_paths_resolve_after_overrides(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     values = _base()
     values["runtime"].update(output_dir="outputs/default", validation_output_dir="~/validation")
     path = _write(tmp_path, values)
