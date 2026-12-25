@@ -201,16 +201,19 @@ def _validate_json_value(value: Any, path: tuple[str, ...] = ()) -> None:
     )
 
 
-def _validate_top_level(config: Mapping[str, Any]) -> None:
+def _validate_top_level(config: MutableMapping[str, Any]) -> None:
     unknown = sorted(set(config) - _TOP_LEVEL_KEYS)
     if unknown:
         raise ConfigurationError(f"unknown top-level config keys: {unknown}")
     if config.get("schema") != "sparkstreamer.run.v1":
         raise ConfigurationError("schema must be exactly 'sparkstreamer.run.v1'")
-    action = str(config.get("action", "")).strip().lower()
+    raw_action = config.get("action")
+    action = raw_action.strip().lower() if isinstance(raw_action, str) else ""
     if action not in {"train", "infer", "preencode"}:
         raise ConfigurationError("action must be one of: train, infer, preencode")
-    if not str(config.get("name", "")).strip():
+    config["action"] = action
+    name = config.get("name")
+    if not isinstance(name, str) or not name.strip():
         raise ConfigurationError("name must be a non-empty run identifier")
     for section in ("model", "data", "runtime"):
         if not isinstance(config.get(section), Mapping):
