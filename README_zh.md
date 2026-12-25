@@ -131,15 +131,15 @@ source scripts/env.sh
 ```
 
 `scripts/env.sh` 会把仓库加入 `PYTHONPATH`,为 Hugging Face 和 W&B 启用离线默认
-设置,并定义基于仓库相对路径的数据/输出根目录。当本地存储位于别处时,可覆盖
-任意根目录:
+设置,并定义基于仓库相对路径的数据/输出根目录。如果本地文件存放在别处,请在
+`source scripts/env.sh` 之前仅导出需要覆盖的路径:
 
 ```bash
-PRETRAIN_ROOT=/path/to/pretrain_weights \
-DISTILL_DATA_ROOT=/path/to/distill_data \
-ROLA_DATA_ROOT=/path/to/rola_data \
-DISTILL_OUTPUT_ROOT=/path/to/distill_outputs \
-ROLA_OUTPUT_ROOT=/path/to/rola_outputs \
+export PRETRAIN_ROOT=/path/to/pretrain_weights
+export DISTILL_DATA_ROOT=/path/to/distill_data
+export ROLA_DATA_ROOT=/path/to/rola_data
+export DISTILL_OUTPUT_ROOT=/path/to/distill_outputs
+export ROLA_OUTPUT_ROOT=/path/to/rola_outputs
 source scripts/env.sh
 ```
 
