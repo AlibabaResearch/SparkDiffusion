@@ -96,6 +96,31 @@ def test_training_rejects_nonlocal_output_paths(tmp_path: Path, value) -> None:
         load_config(_write(tmp_path, values))
 
 
+@pytest.mark.parametrize("action", ["TRAIN", " train "])
+def test_training_action_is_normalized_before_output_path_validation(
+    tmp_path: Path, monkeypatch, action: str
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    values = _base()
+    values["action"] = action
+    values["runtime"]["output_dir"] = "outputs/default"
+    resolved = load_config(_write(tmp_path, values))
+    assert resolved.values["action"] == "train"
+    assert resolved.values["runtime"]["output_dir"] == str(tmp_path / "outputs/default")
+
+    values["runtime"]["output_dir"] = "gs://bucket/run"
+    with pytest.raises(ConfigurationError, match="must be a non-empty local path"):
+        load_config(_write(tmp_path, values))
+
+
+@pytest.mark.parametrize("name", [None, "", "   ", 123, True])
+def test_non_string_or_blank_name_is_rejected(tmp_path: Path, name) -> None:
+    values = _base()
+    values["name"] = name
+    with pytest.raises(ConfigurationError, match="name must be a non-empty run identifier"):
+        load_config(_write(tmp_path, values))
+
+
 def test_nontraining_output_path_is_not_rebased(tmp_path: Path) -> None:
     values = _base()
     values["action"] = "infer"
