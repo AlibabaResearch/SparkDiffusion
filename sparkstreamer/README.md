@@ -10,6 +10,7 @@
 
 ## News
 
+- **2026-12-29** SparkStreamer now supports [StepRelay](https://github.com/MelonGroup-MM/StepRelay) for native multi-GPU inference. This experimental schedule overlaps denoising across adjacent audio-video chunks and is off by default. [Paper](https://arxiv.org/abs/2612.41961) · [Setup](../docs/inference.md#steprelay)
 - **2026-12-05**: ComfyUI nodes for SparkStreamer:
   [ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer), also on the
   [Comfy Registry](https://registry.comfy.org/nodes/sparkstreamer) for ComfyUI-Manager. They run the

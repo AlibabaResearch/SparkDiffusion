@@ -316,6 +316,7 @@ def chunk_causal_audio(config):
 
 
 def build_source_student(config, modules, *, local_rank, frozen_base_shard_size=None):
+    from .distributed import get_sp_group
     from .fsdp import wrap_h3_fsdp
     from .lora import inject_h3_lora
     from .runtime import _attach_rola, _base_model_load_receipt, _enable_sgf_plus, _register_rola
@@ -326,7 +327,8 @@ def build_source_student(config, modules, *, local_rank, frozen_base_shard_size=
     model, lora = inject_h3_lora(modules.transformer, config["model"]["adapter"], base_identity=base)
     _register_rola(lora, rola_config)
     _enable_sgf_plus(config["model"], modules.transformer, lora)
-    if frozen_base_shard_size is not None:
+    pipelined = config.get("inference", {}).get("steprelay_stages", 1) > 1
+    if frozen_base_shard_size is not None and not (pipelined and frozen_base_shard_size == 1):
         model = wrap_h3_fsdp(
             model,
             local_rank=local_rank,
@@ -334,7 +336,8 @@ def build_source_student(config, modules, *, local_rank, frozen_base_shard_size=
             fp32_units=modules.fp32_fsdp_units,
             ignored_parameters=lora.parameters,
             activation_checkpointing=False,
-            frozen_base_shard_size=frozen_base_shard_size,
+            frozen_base_shard_size=None if pipelined else frozen_base_shard_size,
+            inference_group=get_sp_group() if pipelined else None,
         )
     return model, lora
 
@@ -389,6 +392,14 @@ def av_source_rollout(model, values, geometry, *, config, device, generator, sp_
         sp_enabled=sp_enabled,
         audio_window_rule=str(train.get("audio_window_rule", "time_trim")),
     )
+    stages = config["inference"].get("steprelay_stages", 1)
+    if stages > 1:
+        from .steprelay_av import steprelay_rollout
+
+        return steprelay_rollout(
+            model, inputs, video_noise, audio_noise, stages=stages, generator=generator,
+            progress=progress, output_device=output_device, use_rola=config["inference"].get("use_rola", True),
+        )
     return h3_sgf_rollout_av(
         student=model,
         inputs=inputs,
@@ -499,8 +510,9 @@ def generate(args):
     torch.set_num_threads(2)
     local = int(os.environ["LOCAL_RANK"])
     rank, world = dist.get_rank(), dist.get_world_size()
-    if world != args.sp_size:
-        raise ValueError(f"Source-length worker requires exactly {args.sp_size} GPUs (one SP{args.sp_size} group)")
+    stages = args.config["inference"].get("steprelay_stages", 1)
+    if world != args.sp_size * stages:
+        raise ValueError(f"Source-length worker requires {stages} group(s) of {args.sp_size} GPUs")
     device = torch.device("cuda", local)
     cfg = args.config
     av = chunk_causal_audio(cfg)
@@ -512,7 +524,7 @@ def generate(args):
     modules = load_transformer(cfg["model"], device=device)
     shard = cfg["train"].get("fsdp", {}).get("frozen_base_shard_size")
     if av and shard is None:
-        shard = world
+        shard = args.sp_size
     model, lora = build_source_student(cfg, modules, local_rank=local, frozen_base_shard_size=shard)
     # Loading materializes the whole base on every GPU before sharding; return the freed part to the
     # device. Otherwise NCCL, which allocates outside PyTorch's cache, has ~5 GB left on an 80 GB GPU
@@ -560,8 +572,10 @@ def generate(args):
         if av
         else None
     )
+    if stages > 1:
+        generation.update(steprelay_stages=stages, sp_size=args.sp_size, use_rola=cfg["inference"].get("use_rola", True))
     print(
-        f"MODEL_READY rank={rank} weight_source={args.weight_source} step={step} sp={world}"
+        f"MODEL_READY rank={rank} weight_source={args.weight_source} step={step} sp={args.sp_size}"
         f" av={av} rola={getattr(lora, 'rola', None) is not None}"
         f" sgf_plus={getattr(lora, 'sgf_plus', None) is not None} shard={shard}"
         f" memory_gib={torch.cuda.memory_allocated() / 2**30:.2f}",
@@ -686,7 +700,7 @@ def generate(args):
                     config=cfg,
                     device=device,
                     generator=rng,
-                    sp_enabled=world > 1,
+                    sp_enabled=args.sp_size > 1,
                     progress=progress,
                     output_device="cpu" if cfg["inference"].get("stream_decode", False) else None,
                 )
@@ -823,7 +837,7 @@ def generate(args):
                             checkpoint_receipt_sha256=checkpoint_receipt_sha256,
                             condition_sha256=condition_receipt["condition_sha256"],
                             weights_source=args.weight_source,
-                            sp_size=world,
+                            sp_size=args.sp_size,
                             world_size=world,
                             geometry=asdict(geometry),
                             fps=fps,
@@ -839,7 +853,11 @@ def generate(args):
                             / (elapsed + condition_receipt["preparation_seconds"]),
                             timing_excludes="model loading",
                             nfe=4,
-                            forwards_per_chunk=5,
+                            **(
+                                {"forwards_per_chunk": 8, "last_chunk_forwards": 5,
+                                 "total_forwards": 8 * (geometry.rollout_latents // 5) - 3}
+                                if stages > 1 else {"forwards_per_chunk": 5}
+                            ),
                             window_chunks=6,
                             chunk_latents=5,
                             context_noise=0,
@@ -916,10 +934,16 @@ def run_source_length_inference(config):
         (Path(args.output_dir) / "WORKER_COMPLETE.json").unlink(missing_ok=True)
     rows = selected_rows(args)
     sp = args.sp_size
-    if int(os.environ.get("WORLD_SIZE", 0)) != sp or int(os.environ.get("LOCAL_WORLD_SIZE", 0)) != sp:
+    stages = inference.get("steprelay_stages", 1)
+    workers = sp * stages
+    if int(os.environ.get("WORLD_SIZE", 0)) != workers or int(os.environ.get("LOCAL_WORLD_SIZE", 0)) != workers:
         raise ValueError(
-            f"Source-length inference requires a single node with {sp} torchrun workers (SP{sp})"
+            f"Source-length inference requires a single node with {workers} torchrun workers ({stages} x SP{sp})"
         )
+    if stages > 1 and inference.get("phase") != "prepare":
+        from .steprelay_av import load_schedule
+
+        load_schedule()  # Check the optional dependency before loading weights.
     local = int(os.environ["LOCAL_RANK"])
     initialize_distributed(sp_size=sp, local_rank=local)
     phase = inference.get("phase", "all")

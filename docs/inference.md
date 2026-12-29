@@ -265,7 +265,7 @@ RoLA. The 158-frame paths always run the attention the stage was trained with.
 Stages 5, 6 and 7 can generate the whole length of a source video, with audio
 produced chunk by chunk together with the video
 (`inference.length_policy: source`, `backends/minimax_h3/full_inference.py`).
-Each chunk is computed exactly as in the 158-frame rollout (KV window of the 5
+By default each chunk is computed exactly as in the 158-frame rollout (KV window of the 5
 most recent clean chunks, window-local positions, audio `time_trim`); at 158
 frames the result is bit-identical to the 158-frame sampler.
 
@@ -292,7 +292,7 @@ checkpoint:
   `generate` reuses it. The cache does not depend on `model.rola` or
   `model.sgf_plus`, so SGF and SGF+ runs can share it; result caches include
   the model identity and are never mixed.
-- Run one sequence-parallel group per node:
+- The default schedule uses one sequence-parallel group per node:
   `distributed.world_size = distributed.sequence_parallel_size` = GPUs per node
   (4 or 8). The frozen base is sharded over the node
   (`train.fsdp.frozen_base_shard_size`); loading still materializes the base
@@ -309,6 +309,52 @@ Reference 20 s (481-frame, 29-chunk, 1344x768 @ 24 fps) per-chunk serving timing
 - **4x RTX 5090 (Stage 5 MXFP8, GPU KV + serial tile VAE):** **2.76 s/chunk** average DiT (**2.83 s/chunk** flat steady state across chunks 7–29) and **0.44 s/chunk** video VAE, **96.62 s** end to end (5.70 s first video pixels; 23.3x end to end vs. 50-step native H3 BF16 at 2,250 s on the same GPUs), 31.06 GiB/GPU peak (803 MiB headroom).
 
 See [Deployment](deployment.md#94-performance) for full breakdowns and 158-frame results.
+
+### StepRelay
+
+[StepRelay](https://github.com/MelonGroup-MM/StepRelay) is an experimental,
+training-free schedule for **native source-length AV inference** with the
+four-step SGF or SGF+ student (stages 5–7, self history). It is off by default.
+After the first clean audio-video prediction is re-encoded, the next chunk
+can start on another group of GPUs. Later steps read refreshed KV entries
+from the five-chunk history window. See the [paper](https://arxiv.org/abs/2612.41961).
+
+Install the optional scheduler in the native inference environment.
+
+```bash
+python -m pip install 'steprelay-video @ git+https://github.com/MelonGroup-MM/StepRelay.git@v0.8.2#subdirectory=steprelay'
+```
+
+For the released weights, use the variables from [Released weights](#released-weights).
+This example splits eight GPUs into two pipeline stages of four GPUs each.
+
+```bash
+torchrun --standalone --nnodes=1 --node-rank=0 --nproc-per-node=8 -m sparkstreamer infer --config "$CONFIG" \
+  --set model.checkpoint_path="$BASE" \
+  --set checkpoint.resume_from="$PKG" --set checkpoint.weight_source=live \
+  --set inference.expected_step=600 --set inference.steprelay_stages=2 \
+  --set distributed.world_size=8 --set distributed.sequence_parallel_size=4 \
+  --set inference.plan="$PLAN" --set inference.dataset_root="$TEST_SET" --set inference.work_dir="$WORK" \
+  --set data.silence_latents_path="$PKG/h3_silence_153_158_170.safetensors" \
+  --set data.encoder_contract_path="$PKG/encoder_contract.json" \
+  --set runtime.output_dir="$OUT/steprelay-2-sp4"
+```
+
+For training runs, add `BACKEND=native FRAMES=source NPROC=8 STEPRELAY_STAGES=2`
+to the existing `h3_infer.sh` command. The launcher derives the group size
+and writes results to a separate directory. Use `DRY_RUN=1` to inspect it.
+
+- Choose 2, 3 or 4 stages on one node. The GPU count must equal the number of
+  stages times the SP size (1, 2, 4 or 8). Each stage holds a model replica
+  sharded within its own group. If set, `train.fsdp.frozen_base_shard_size`
+  must equal the SP size. With SP1 the full 33B replica and its KV cache
+  can exceed 80 GiB per GPU even with native fake quantization.
+- Extra writer passes and inter-stage KV transfers cost memory and time.
+  Benchmark against the default on the same hardware and compare both audio
+  and video with matched seeds. Later chunks can differ from standard decoding.
+  The vLLM-Omni timings above do not measure StepRelay.
+- To restore the default, omit the option or set it to 1 and restore the
+  single SP group. Fixed-length inference, training and vLLM-Omni are unchanged.
 
 ## Checkpoint evaluation: `eval_checkpoints.py`
 
@@ -413,8 +459,9 @@ the run stops.
 | `SAVE_LATENTS` | `0`, `1` | `0` | Source length |
 | `WORK_DIR` | path | `<OUT>/condition-cache` | Source length: condition cache |
 | `BASE_MODEL`, `DATA_ROOT` | paths | the run's | Override `model.checkpoint_path` / data roots |
-| `NPROC` | integer | 8 | GPUs on this node; one SP group per node |
-| `SHARD` | integer | `NPROC` | Node-local shards of the frozen base |
+| `NPROC` | integer | 8 | GPUs on this node |
+| `STEPRELAY_STAGES` | 1, 2, 3 or 4 | 1 (off) | [StepRelay](#steprelay) pipeline stages for native source-length AV inference |
+| `SHARD` | integer | `NPROC` by default | GPUs per frozen-base shard group. With StepRelay use `NPROC / STEPRELAY_STAGES` |
 | `OUT` | path | `<stage dir>/offline-eval` (158), `<stage dir>/long-video` (source) | Output root |
 | `STAGING` | path | unset | Node-local staging for create-only publication |
 | `MACHINE` | `default`, `a100` | `default` | Launch environment: `default` sets the same TF32/NCCL/allocator variables as the training launcher; `a100` adds the NCCL and allocator limits used on 4-GPU A100 nodes |

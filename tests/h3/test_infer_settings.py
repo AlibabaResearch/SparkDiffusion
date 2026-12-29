@@ -312,12 +312,45 @@ def test_long_video_runs_once_per_checkpoint_weights_and_quantization(tmp_path, 
     assert sets["inference.qat"] == "checkpoint"
     assert sets["inference.stream_decode"] == "true"
     assert sets["inference.save_latents"] == "true"
+    assert "inference.steprelay_stages" not in sets
     assert sets["inference.plan"] == str(plan)
     assert sets["distributed.world_size"] == sets["distributed.sequence_parallel_size"] == "4"
     assert sets["train.fsdp.frozen_base_shard_size"] == "4"
     assert sets["runtime.output_dir"] == str(stage_dir / "long-video" / "checkpoint_model_001036" / "live-qat")
     assert sets["model.checkpoint_path"] == load_config(EXAMPLES / CONFIGS[stage]).mutable_copy()["model"]["checkpoint_path"]
     assert resolved.env["NCCL_BUFFSIZE"] == "1048576"
+
+
+@pytest.mark.parametrize("stages,sp", [(2, 4), (3, 1), (4, 2)])
+def test_steprelay_launch_matches_native_config(tmp_path, stages, sp):
+    from sparkstreamer.backends.minimax_h3.config import validate_h3_config
+
+    _stage(tmp_path, "7", qat=True)
+    base = _env(tmp_path, "7", FRAMES="source", TEST_PLAN=_plan(tmp_path), TEST_SET_ROOT="/data/test")
+    resolved = resolve(dict(base, NPROC=str(stages * sp), STEPRELAY_STAGES=str(stages)), native_dir=ROOT)
+    assert "STEPRELAY_STAGES" in resolved.table()
+    argv = _argv(resolved)
+    assert "--nnodes=1" in argv and "--node-rank=0" in argv
+    assert f"--nproc-per-node={stages * sp}" in argv
+    sets = _sets(argv)
+    assert sets["inference.steprelay_stages"] == str(stages)
+    assert sets["train.fsdp.frozen_base_shard_size"] == sets["distributed.sequence_parallel_size"] == str(sp)
+    assert sets["runtime.output_dir"].endswith(f"/live-qat-steprelay{stages}-sp{sp}")
+    assert sets["inference.work_dir"] == _sets(_argv(resolve(base, native_dir=ROOT)))["inference.work_dir"]
+    config = load_config(_after(argv, "--config")[0], [f"{k}={v}" for k, v in sets.items()])
+    assert validate_h3_config(config.mutable_copy()).sequence_parallel_size == sp
+
+
+def test_steprelay_switch_rejects_unsupported_modes_and_topologies(tmp_path):
+    _stage(tmp_path, "5")
+    base = _env(tmp_path, "5", FRAMES="source", TEST_PLAN=_plan(tmp_path), TEST_SET_ROOT="/data/test")
+    assert resolve(base, native_dir=ROOT) == resolve(dict(base, STEPRELAY_STAGES="1"), native_dir=ROOT)
+    for invalid in (
+        {"FRAMES": "158"}, {"BACKEND": "vllm"}, {"NPROC": "1"}, {"NPROC": "5"},
+        {"NPROC": "6"}, {"SHARD": "8"}, {"STEPRELAY_STAGES": "5"}, {"SETS": "inference.steprelay_stages=1"},
+    ):
+        with pytest.raises(SettingsError, match="STEPRELAY_STAGES|StepRelay"):
+            resolve({**base, "STEPRELAY_STAGES": "2", **invalid}, native_dir=ROOT)
 
 
 def test_long_video_rules(tmp_path) -> None:

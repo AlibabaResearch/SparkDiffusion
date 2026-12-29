@@ -286,13 +286,28 @@ def resolve(env: Mapping[str, str], *, native_dir: Path) -> Resolved:
     if nproc < 1:
         raise SettingsError("NPROC must be positive")
     shard = _int(env, "SHARD")
+    stages = _int(env, "STEPRELAY_STAGES", 1)
+    if stages not in (1, 2, 3, 4):
+        raise SettingsError("STEPRELAY_STAGES must be 1 (off), 2, 3 or 4")
+    if stages > 1:
+        if backend != "native" or frames != "source":
+            raise SettingsError("STEPRELAY_STAGES requires BACKEND=native and FRAMES=source")
+        sp, remainder = divmod(nproc, stages)
+        if remainder or sp not in (1, 2, 4, 8):
+            raise SettingsError("NPROC must equal STEPRELAY_STAGES times 1, 2, 4 or 8 GPUs per stage")
+        if shard is not None and shard != sp:
+            raise SettingsError(f"StepRelay requires SHARD={sp} within each stage")
+        shard = sp
+        row("STEPRELAY_STAGES", str(stages), f"one SP{sp} group per pipeline stage")
     torchrun = _get(env, "TORCHRUN", "torchrun")
     sets = [item.strip() for item in _get(env, "SETS").split(";") if item.strip()]
     for item in sets:
         if "=" not in item:
             raise SettingsError(f"SETS entries must be key=value, got {item!r}")
+        if item.partition("=")[0] == "inference.steprelay_stages":
+            raise SettingsError("use STEPRELAY_STAGES to configure the pipeline and its process groups")
     row("MACHINE", machine, ", ".join(f"{key}={value}" for key, value in launch_env.items()))
-    row("NPROC", str(nproc), "one sequence-parallel group per node")
+    row("NPROC", str(nproc), "GPUs on one node" if stages > 1 else "one sequence-parallel group per node")
 
     fixed = [
         ("sampler", "chunk_euler (multi-step)" if kind == "flow_matching" else "four-step SGF"),
@@ -318,7 +333,7 @@ def resolve(env: Mapping[str, str], *, native_dir: Path) -> Resolved:
                                   torchrun, sets, native_dir)
     else:
         launches = _source_launches(env, row, stage, stage_dir, config, checkpoints, weights, quant, qat_of, nproc,
-                                    shard, torchrun, sets, native_dir)
+                                    shard, torchrun, sets, native_dir, stages)
     return Resolved(tuple(rows), tuple(fixed), launch_env, tuple(launches))
 
 
@@ -446,7 +461,8 @@ def _vllm_clip_launches(
     return launches
 
 
-def _source_common(env, row, stage, stage_dir, config, nproc, shard, native_dir, *, frames="source") -> dict[str, Any]:
+def _source_common(env, row, stage, stage_dir, config, nproc, shard, native_dir, *, frames="source",
+                   stages=1) -> dict[str, Any]:
     if stage not in FINAL_STAGES:
         raise SettingsError("FRAMES=source (long video) is for the final stages 5, 6 and 7; stages 2-4 use FRAMES=158")
     history = _words(_get(env, "HISTORY"))
@@ -487,19 +503,24 @@ def _source_common(env, row, stage, stage_dir, config, nproc, shard, native_dir,
         else "the first 158 frames of every TEST_PLAN case")
     row("HISTORY", "self", "the only history of a long video")
     row("STREAM_DECODE", "1" if stream_on else "0", "required above 960 frames")
-    row("SHARD", str(shard), "frozen base sharded over the node (the AV route needs it on 80 GB cards)")
+    row("SHARD", str(shard), "frozen base sharded within each stage" if stages > 1
+        else "frozen base sharded over the node (the AV route needs it on 80 GB cards)")
     row("SEED", str(seed) if seed is not None else "(config's)", "plan rows with their own seed keep it")
     return dict(
         plan_path=plan_path, test_root=Path(test_root).expanduser().resolve(), longest=longest, stream_on=stream_on,
         template_path=template_path, template=template, shard=shard, out=out, work=work, base=base,
-        data_sets=data_sets, seed=seed,
+        data_sets=data_sets, seed=seed, steprelay_stages=stages,
     )
 
 
 def _native_source_argv(common, torchrun, nproc, checkpoint, source, *, qat, output_dir, phase="all"):
     step = int(checkpoint.name.rpartition("_")[2])
-    argv = [torchrun, "--standalone", f"--nproc-per-node={nproc}", "-m", "sparkstreamer", "infer",
-            "--config", str(common["template_path"])]
+    stages = common["steprelay_stages"]
+    argv = [torchrun, "--standalone"]
+    if stages > 1:
+        # Cluster jobs may export PET_NNODES and PET_NODE_RANK for the whole allocation.
+        argv += ["--nnodes=1", "--node-rank=0"]
+    argv += [f"--nproc-per-node={nproc}", "-m", "sparkstreamer", "infer", "--config", str(common["template_path"])]
     overrides = [
         f"model.checkpoint_path={common['base']}",
         f"checkpoint.resume_from={checkpoint}",
@@ -513,10 +534,12 @@ def _native_source_argv(common, torchrun, nproc, checkpoint, source, *, qat, out
         f"inference.save_latents={'true' if common['save_latents'] else 'false'}",
         *common["data_sets"],
         f"distributed.world_size={nproc}",
-        f"distributed.sequence_parallel_size={nproc}",
+        f"distributed.sequence_parallel_size={nproc // stages}",
         f"train.fsdp.frozen_base_shard_size={common['shard']}",
         f"runtime.output_dir={output_dir}",
     ]
+    if stages > 1:
+        overrides.append(f"inference.steprelay_stages={stages}")
     if phase != "all":
         overrides.append(f"inference.phase={phase}")
     if common["seed"] is not None:
@@ -527,11 +550,12 @@ def _native_source_argv(common, torchrun, nproc, checkpoint, source, *, qat, out
 
 
 def _source_launches(env, row, stage, stage_dir, config, checkpoints, weights, quant, qat_of, nproc, shard, torchrun,
-                     sets, native_dir) -> list[Launch]:
-    common = _source_common(env, row, stage, stage_dir, config, nproc, shard, native_dir)
+                     sets, native_dir, stages) -> list[Launch]:
+    common = _source_common(env, row, stage, stage_dir, config, nproc, shard, native_dir, stages=stages)
     common.update(sets=sets, save_latents=_flag(env, "SAVE_LATENTS"))
     out = common["out"]
-    row("OUT", str(out), "<OUT>/<checkpoint>/<weights>[-qat]/")
+    suffix = f"-steprelay{stages}-sp{shard}" if stages > 1 else ""
+    row("OUT", str(out), f"<OUT>/<checkpoint>/<weights>[-qat]{suffix}/")
     modes = QUANT_MODES[quant]
     launches = []
     for checkpoint in checkpoints:
@@ -545,6 +569,7 @@ def _source_launches(env, row, stage, stage_dir, config, checkpoints, weights, q
                     row("skip", f"{checkpoint.name} {source} qat", "trained without QAT")
                     continue
                 run, qat = (f"{source}-qat", "checkpoint") if quantized else (source, "off")
+                run += suffix
                 argv = _native_source_argv(common, torchrun, nproc, checkpoint, source, qat=qat,
                                            output_dir=out / checkpoint.name / run)
                 launches.append(Launch(f"stage {stage} {checkpoint.name} {run}: long video", tuple(argv)))
