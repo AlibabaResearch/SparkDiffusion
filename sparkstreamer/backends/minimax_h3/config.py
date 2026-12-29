@@ -979,7 +979,8 @@ def _validate_checkpoint(
 
 
 def _validate_inference_distributed(
-    distributed: Mapping[str, Any], *, stage: str = "stage0p5", full_length: bool = False
+    distributed: Mapping[str, Any], *, stage: str = "stage0p5", full_length: bool = False,
+    steprelay_stages: int = 1,
 ) -> None:
     world_size = _positive_int(distributed, "world_size", "distributed")
     sequence_parallel = _positive_int(
@@ -987,7 +988,12 @@ def _validate_inference_distributed(
         "sequence_parallel_size",
         "distributed",
     )
-    if full_length:
+    if steprelay_stages > 1:
+        if sequence_parallel not in (1, 2, 4, 8) or world_size != steprelay_stages * sequence_parallel:
+            raise ConfigurationError(
+                "StepRelay requires world_size = steprelay_stages x sequence_parallel_size (SP1/SP2/SP4/SP8)"
+            )
+    elif full_length:
         if sequence_parallel not in (1, 4, 8) or world_size != sequence_parallel:
             raise ConfigurationError(
                 "Source-length H3 inference requires one SP1/SP4/SP8 group with world_size = sequence_parallel_size"
@@ -1235,6 +1241,11 @@ def validate_h3_config(config: Mapping[str, Any]) -> SparkARRunContract:
                 "inference.qat must be checkpoint (as trained) or off; quantization is trained via train.qat"
             )
     full_length = length_policy == "source"
+    steprelay_stages = inference.get("steprelay_stages", 1)
+    if type(steprelay_stages) is not int or not 1 <= steprelay_stages <= 4:
+        raise ConfigurationError("inference.steprelay_stages must be 1 (off), 2, 3 or 4")
+    if steprelay_stages > 1 and not full_length:
+        raise ConfigurationError("StepRelay requires inference.length_policy=source")
     if full_length:
         if action != "infer" or config.get("train", {}).get("stage") != "stage2":
             raise ConfigurationError("Source-length inference is only supported for H3 Stage2 SGF")
@@ -1397,9 +1408,25 @@ def validate_h3_config(config: Mapping[str, Any]) -> SparkARRunContract:
                 stage0p5_av_steps=int(train["max_steps"]) if stage0p5_av else None,
             )
         else:
+            distributed = _mapping(config, "distributed")
             _validate_inference_distributed(
-                _mapping(config, "distributed"), stage=stage, full_length=full_length
+                distributed, stage=stage, full_length=full_length, steprelay_stages=steprelay_stages
             )
+            if steprelay_stages > 1:
+                from .eval_sampler import parse_history
+
+                _equal(train, "audio_layout", "chunk_causal", "train")
+                _equal(train, "num_denoising_steps", 4, "train")
+                try:
+                    history = parse_history(config)
+                except ValueError as exc:
+                    raise ConfigurationError(str(exc)) from exc
+                if history != "self":
+                    raise ConfigurationError("StepRelay requires validation.history=self")
+                fsdp = train.get("fsdp", {})
+                if "frozen_base_shard_size" in fsdp:
+                    _positive_int(fsdp, "frozen_base_shard_size", "train.fsdp")
+                    _equal(fsdp, "frozen_base_shard_size", distributed["sequence_parallel_size"], "train.fsdp")
             _nonempty_path(_mapping(config, "checkpoint"), "resume_from", "checkpoint")
             cross = _mapping(config, "checkpoint").get("cross_generation_eval", False)
             if not isinstance(cross, bool):

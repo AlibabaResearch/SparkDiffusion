@@ -58,6 +58,25 @@ def test_source_length_rejects_another_topology(field, value):
         validate_h3_config(config)
 
 
+@pytest.mark.parametrize("override", [
+    "inference.steprelay_stages=true",
+    "inference.steprelay_stages=0",
+    "inference.steprelay_stages=5",
+    "inference.length_policy=fixed",
+    "validation.history=gt",
+    "validation.history=[self,gt]",
+    "train.num_denoising_steps=3",
+    "train.fsdp.frozen_base_shard_size=8",
+    "distributed.world_size=4",
+])
+def test_steprelay_rejects_invalid_inference_config(override):
+    config = load_config(EXAMPLE, [
+        "inference.steprelay_stages=2", "distributed.sequence_parallel_size=4", override,
+    ]).mutable_copy()
+    with pytest.raises(ConfigurationError):
+        validate_h3_config(config)
+
+
 def test_full_length_rollout_uses_every_chunk_and_keeps_training_strict(monkeypatch):
     from types import SimpleNamespace
 

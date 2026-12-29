@@ -325,6 +325,49 @@ def test_full_length_av_rollout_rejects_what_it_cannot_sample(monkeypatch) -> No
         h3_sgf_rollout_av(student=model, inputs=inputs, exit_index=3, output_device="cpu", **noise)
 
 
+def _steprelay_worker(rank, store):
+    from datetime import timedelta
+
+    import torch.distributed as dist
+
+    from sparkstreamer.backends.minimax_h3.distributed import init_sequence_parallel
+
+    torch.set_num_threads(1)
+    dist.init_process_group("gloo", init_method=store, rank=rank, world_size=2, timeout=timedelta(seconds=60))
+    try:
+        init_sequence_parallel(1)
+        _flash()
+        # This model promotes FP32 noise to FP64 at the first denoising step.
+        # Inter-stage receives must use the prediction dtype.
+        model, _ = _student(plus=True, heads=2)
+        values, geometry = _values(107)
+
+        def sample(stages):
+            return av_source_rollout(
+                model, values, geometry, config={**CONFIG, "inference": {"steprelay_stages": stages}},
+                device="cpu", generator=torch.Generator().manual_seed(22), sp_enabled=False,
+            )
+
+        native, result = sample(1), sample(2)
+        assert torch.equal(native.cache_target[:, :, :5], result.cache_target[:, :, :5])
+        assert torch.equal(native.audio_target[..., :16], result.audio_target[..., :16])
+        for tensor in (result.cache_target, result.audio_target):
+            assert tensor.dtype == torch.float64 and torch.isfinite(tensor).all()
+            other = tensor.clone()
+            dist.broadcast(other, src=1)
+            assert torch.equal(tensor, other)
+    finally:
+        dist.destroy_process_group()
+
+
+def test_steprelay_sgf_plus_with_native_writer(tmp_path, monkeypatch):
+    pytest.importorskip("steprelay")
+    if not torch.distributed.is_gloo_available():
+        pytest.skip("Gloo unavailable")
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    torch.multiprocessing.spawn(_steprelay_worker, args=((tmp_path / "store").as_uri(),), nprocs=2)
+
+
 SP_FRAMES = 209
 
 

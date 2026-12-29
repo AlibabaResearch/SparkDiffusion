@@ -60,6 +60,7 @@ def wrap_h3_fsdp(
     prefetch: bool = True,
     activation_input_offload_blocks: int = 0,
     activation_input_pin_memory: bool = True,
+    inference_group: dist.ProcessGroup | None = None,
 ) -> torch.nn.Module:
 
     if isinstance(activation_input_offload_blocks, bool) or not isinstance(activation_input_offload_blocks, int) or not 0 <= activation_input_offload_blocks <= expected_transformer_blocks:
@@ -94,7 +95,13 @@ def wrap_h3_fsdp(
 
     process_group = get_dp_group()
     strategy = ShardingStrategy.FULL_SHARD
-    if frozen_base_shard_size is not None:
+    if inference_group is not None:
+        # Independent pipeline stages execute different numbers of forwards.
+        # A node-wide all-gather here would require every stage to run in lockstep.
+        if activation_checkpointing or frozen_base_shard_size is not None:
+            raise ValueError("An inference group replaces node-wide sharding for inference only")
+        process_group = inference_group
+    elif frozen_base_shard_size is not None:
         process_group = frozen_base_groups(frozen_base_shard_size)
         strategy = ShardingStrategy.HYBRID_SHARD
     wrapped = FSDP(

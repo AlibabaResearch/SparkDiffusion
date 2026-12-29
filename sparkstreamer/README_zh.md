@@ -10,6 +10,7 @@
 
 ## 最新动态
 
+- **2026-12-29** SparkStreamer 的原生多卡推理现已集成 [StepRelay](https://github.com/MelonGroup-MM/StepRelay)，支持相邻音视频块的去噪并行推进。该实验性调度策略默认关闭。[论文](https://arxiv.org/abs/2612.41961) · [使用方法](../docs/inference.md#steprelay)
 - **2026-12-05**:SparkStreamer 的 ComfyUI 节点:[ComfyUI-SparkStreamer](https://github.com/AndreiB180/ComfyUI-SparkStreamer),
   已上架 [Comfy 节点商店](https://registry.comfy.org/nodes/sparkstreamer),可以在 ComfyUI-Manager 里安装。节点用发布权重跑下面的推理。
 - **2026-12-04**:SparkStreamer 作为 SparkDiffusion 的一部分发布,包含七阶段 AV 课程的训练代码和
