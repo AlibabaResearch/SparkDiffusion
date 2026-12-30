@@ -128,7 +128,7 @@ def canonical_intrinsics(
             )
         matrices = value[:num_frames].copy()
     elif value.shape == (4,) or (value.ndim == 2 and value.shape[1] == 4):
-        vectors = value.reshape(1, 4) if value.shape == (4,) else value
+        vectors = np.broadcast_to(value, (num_frames, 4)) if value.shape == (4,) else value
         if vectors.shape[0] < num_frames:
             raise DataContractError(
                 f"intrinsics vectors for {sample_id!r} cover {vectors.shape[0]} frames but "
