@@ -188,6 +188,18 @@ class TestCameraMembers:
         assert provenance == "vectors.npz:fx,fy"
         assert canonical_intrinsics(candidate, num_frames=2, sample_id="x").shape == (2, 3, 3)
 
+    def test_static_intrinsics_vector_covers_full_clip(self, tmp_path: Path) -> None:
+        path = tmp_path / "intrinsics.npy"
+        np.save(path, [752.8, 727.9, 675.0, 373.0])
+        candidate, _ = read_intrinsics_candidate(path)
+        matrices = canonical_intrinsics(candidate, num_frames=170, sample_id="x")
+        expected = np.array([[752.8, 0.0, 675.0], [0.0, 727.9, 373.0], [0.0, 0.0, 1.0]], np.float32)
+        np.testing.assert_array_equal(matrices, np.broadcast_to(expected, (170, 3, 3)))
+
+    def test_short_intrinsics_track_is_not_static(self) -> None:
+        with pytest.raises(DataContractError, match="cover 1 frames"):
+            canonical_intrinsics(np.ones((1, 4)), num_frames=170, sample_id="x")
+
     def test_intrinsics_errors(self, tmp_path: Path) -> None:
         path = tmp_path / "bad.npy"
         np.save(path, np.zeros((2, 5), np.float32))
